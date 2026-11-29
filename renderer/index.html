@@ -39,8 +39,13 @@
   <main class="body">
     <section class="workspace">
       <div class="canvas" id="canvas">
+        <div class="view-switch" id="viewSwitch">
+          <button data-v="keys" class="on">Keys</button>
+          <button data-v="codes">Tap codes</button>
+        </div>
         <div class="keys" id="keys"></div>
         <p class="canvas-note" id="canvasNote">Top to bottom, same order as on your breadboard. Drag a key onto another to swap them.</p>
+        <div class="codes" id="codes"></div>
       </div>
       <div class="inspector" id="inspector"></div>
     </section>

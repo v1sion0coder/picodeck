@@ -56,6 +56,14 @@ function normalize(cfg) {
     p.id = p.id || 'p' + Math.random().toString(36).slice(2, 8);
     p.name = p.name || 'Profile';
     p.apps = Array.isArray(p.apps) ? p.apps.map((a) => String(a).toLowerCase()) : [];
+    p.codes = Array.isArray(p.codes)
+      ? p.codes.filter((c) => c && Array.isArray(c.pattern) && c.pattern.length).map((c) => ({
+        id: c.id || 'c' + Math.random().toString(36).slice(2, 8),
+        name: c.name || '',
+        pattern: c.pattern.map(String),
+        action: Object.assign(none(), c.action || {}),
+      }))
+      : [];
     p.keys = p.keys || {};
     for (const k of KEY_IDS) {
       const key = Object.assign(emptyKey(), p.keys[k] || {});

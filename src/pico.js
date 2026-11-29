@@ -4,7 +4,7 @@ const { ReadlineParser } = require('@serialport/parser-readline');
 const { EventEmitter } = require('events');
 
 const PICO_VID = '2e8a';
-const EVENT_RE = /^B(\d) (TAP|DOUBLE|HOLD)$/;
+const EVENT_RE = /^B(\d) (TAP|DOUBLE|HOLD|DOWN|UP)$/;
 
 class PicoLink extends EventEmitter {
   constructor() {

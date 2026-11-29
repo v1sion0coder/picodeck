@@ -240,6 +240,51 @@ input[type=number].field { padding-right: 4px; }
 .app-chip button { width: 20px; height: 20px; border: 0; background: transparent; color: var(--text-3); border-radius: 3px; display: grid; place-items: center; }
 .app-chip button:hover { background: #3a3a3a; color: var(--text); }
 
+/* ---------------- view switch ---------------- */
+.view-switch { position: absolute; top: 14px; left: 16px; display: flex; border: 1px solid var(--border-2); border-radius: 5px; overflow: hidden; z-index: 3; }
+.view-switch button { height: 28px; padding: 0 14px; border: 0; background: transparent; color: var(--text-2); }
+.view-switch button + button { border-left: 1px solid var(--border-2); }
+.view-switch button:hover { background: var(--surface-2); color: var(--text); }
+.view-switch button.on { background: var(--surface-3); color: var(--text); }
+.canvas.codes-view .keys, .canvas.codes-view .canvas-note { display: none; }
+.canvas:not(.codes-view) .codes { display: none; }
+.canvas.codes-view { justify-content: flex-start; padding-top: 60px; }
+
+/* ---------------- tap codes ---------------- */
+.codes { width: 100%; max-width: 680px; }
+.codes-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 14px; }
+.codes-title { font-size: 16px; font-weight: 600; margin-bottom: 2px; }
+.codes-head .btn { white-space: nowrap; flex: none; }
+.btn:disabled { opacity: .45; pointer-events: none; }
+.code-list { border: 1px solid var(--border); border-radius: 6px; overflow: hidden; background: var(--surface); }
+.code-row { display: grid; grid-template-columns: minmax(150px, auto) 1fr auto; gap: 16px; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--border); cursor: default; }
+.code-row:last-child { border-bottom: 0; }
+.code-row:hover { background: var(--surface-2); }
+.code-row.sel { background: rgba(61, 139, 253, .1); box-shadow: inset 2px 0 0 var(--accent); }
+.code-row.drop { background: rgba(61, 139, 253, .14); }
+.code-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.code-act { color: var(--text-3); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: right; max-width: 220px; }
+.code-row.flash { animation: codeflash .8s ease; }
+@keyframes codeflash { 0%, 40% { background: rgba(63, 185, 80, .22); } 100% { background: transparent; } }
+.code-empty { padding: 28px 20px; text-align: center; color: var(--text-3); line-height: 1.7; }
+.pattern { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; }
+.tok { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 8px 0 6px; border-radius: 4px; background: var(--surface-3); border: 1px solid var(--border-2); font-size: 12px; font-weight: 600; }
+.tok b { width: 16px; height: 16px; border-radius: 3px; background: var(--bg, #3a3a3c); color: #fff; display: grid; place-items: center; font-size: 10.5px; }
+.tok i { display: block; background: var(--text); border-radius: 3px; }
+.tok i.dot { width: 6px; height: 6px; border-radius: 50%; }
+.tok i.dash { width: 18px; height: 5px; }
+.pattern.big .tok { height: 32px; padding: 0 11px 0 8px; font-size: 13px; }
+.pattern.big .tok b { width: 20px; height: 20px; font-size: 12px; }
+.pattern.big .tok i.dot { width: 8px; height: 8px; }
+.pattern.big .tok i.dash { width: 24px; height: 6px; }
+.recorder { border: 1px dashed var(--accent); border-radius: 6px; padding: 22px; text-align: center; margin-bottom: 14px; background: rgba(61, 139, 253, .05); }
+.recorder .rec-title { font-weight: 600; margin-bottom: 4px; display: flex; align-items: center; justify-content: center; gap: 8px; }
+.recorder .rec-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--danger); animation: blink 1s infinite; }
+@keyframes blink { 50% { opacity: .25; } }
+.recorder .pattern { justify-content: center; min-height: 34px; margin: 14px 0; }
+.legend { display: flex; gap: 16px; justify-content: center; color: var(--text-3); font-size: 12px; margin-top: 12px; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+
 /* ---------------- status bar + toast ---------------- */
 .statusbar { display: flex; align-items: center; gap: 16px; padding: 0 12px; background: var(--win); border-top: 1px solid var(--border); color: var(--text-3); font-size: 12px; }
 .statusbar .sb-right { margin-left: auto; }

@@ -73,7 +73,11 @@ function previewApi() {
   const cfg = {
     version: 2, buttons: 3, activeProfile: 'p1', settings: { closeToTray: true, startWithWindows: false },
     profiles: [
-      { id: 'p1', name: 'Streaming', apps: ['obs64.exe'], keys: {
+      { id: 'p1', name: 'Streaming', apps: ['obs64.exe'], codes: [
+        { id: 'c1', name: 'Go live', pattern: ['1.', '1.', '3-'], action: a('hotkey', 'f14', 'Start/Stop Streaming', 'broadcast') },
+        { id: 'c2', name: 'Lock PC', pattern: ['2-', '2.'], action: a('hotkey', 'win+l', 'Lock PC', 'lock') },
+        { id: 'c3', name: 'Open YouTube', pattern: ['1.', '2.', '3.'], action: a('website', 'https://www.youtube.com', 'YouTube', 'video') },
+      ], keys: {
         B1: k('', 'mic-off', 'indigo', a('hotkey', 'ctrl+shift+m', 'Toggle Mute', 'mic-off'), a('media', 'play_pause', 'Play / Pause', 'play-pause'), a('hotkey', 'f11', 'Hotkey', 'keyboard')),
         B2: k('', 'next', 'green', a('media', 'next', 'Next Track', 'next'), a('media', 'previous', 'Previous Track', 'previous'), a('hotkey', 'f14', 'Start/Stop Streaming', 'broadcast')),
         B3: k('', 'volume-up', 'blue', a('media', 'volume_up', 'Volume Up', 'volume-up'), a('media', 'volume_down', 'Volume Down', 'volume-down'), a('media', 'mute', 'Mute Sound', 'volume-mute')),
@@ -82,13 +86,23 @@ function previewApi() {
     ],
   };
   return {
-    init: async () => ({ config: cfg, status: { connected: true, text: 'Connected · COM14' }, version: '1.1.0' }),
+    init: async () => ({ config: cfg, status: { connected: true, text: 'Connected · COM14' }, version: '1.2.0' }),
     save: async () => true,
     test: async (act) => ({ ok: true, result: describe(act) }),
     pickFile: async () => 'C:\\Program Files\\obs-studio\\bin\\64bit\\obs64.exe',
     exportProfile: async () => true,
     importProfile: async () => null,
     listApps: async () => [{ exe: 'discord.exe', title: 'Discord' }, { exe: 'obs64.exe', title: 'OBS 30' }, { exe: 'spotify.exe', title: 'Spotify' }],
+    recordCode: () => new Promise((res) => {
+      const seq = ['3.', '3.', '1-', '2.'];
+      seq.forEach((_, i) => setTimeout(() => window.__live && window.__live(seq.slice(0, i + 1)), 400 * (i + 1)));
+      window.__recRes = res;
+      setTimeout(() => res(seq), 2200);
+    }),
+    cancelRecord: async () => { if (window.__recRes) window.__recRes(null); return true; },
+    info: async () => ({ rawFirmware: true }),
+    onLive(cb) { window.__live = cb; },
+    onDown() {},
     onStatus() {}, onWinState() {}, onActive(cb) { window.__active = cb; },
     onEvent(cb) { window.__press = (key, gesture) => cb({ key, gesture, ok: true, result: 'preview', time: Date.now() }); },
     win: { min() {}, max() {}, close() {} },
@@ -103,6 +117,9 @@ let status = { connected: false, text: '' };
 let saveTimer = null;
 let clipKey = null;
 let recording = null;
+let view = 'keys';      // 'keys' | 'codes'
+let selCode = null;
+let codeRec = null;     // { tokens, target } while a tap code is being recorded
 const closedCats = new Set();
 const history = { list: [], idx: -1, last: 0 };
 
@@ -136,6 +153,11 @@ function isEmpty(key) { return !key.icon && !key.label && GESTURES.every((g) => 
 function migrate(p) {
   p.keys = p.keys || {};
   p.apps = Array.isArray(p.apps) ? p.apps : [];
+  p.codes = Array.isArray(p.codes) ? p.codes : [];
+  p.codes.forEach((c) => {
+    c.action = Object.assign(blankAction(), c.action || {});
+    if (c.action.type === 'multi' && !Array.isArray(c.action.steps)) c.action.steps = [];
+  });
   KEY_IDS.forEach((id) => {
     const key = Object.assign(blankKey(), p.keys[id] || {});
     key.actions = Object.assign(blankKey().actions, key.actions || {});
@@ -229,7 +251,7 @@ function renderProfileMenu() {
 
 function activate(id) {
   if (cfg.activeProfile === id) return;
-  cfg.activeProfile = id; sel = null; save(false); renderAll();
+  cfg.activeProfile = id; sel = null; selCode = null; save(false); renderAll();
 }
 
 function closeMenus() {
@@ -343,6 +365,14 @@ function newAction(item) {
 
 function assign(id, g, item) {
   if (!item) return;
+  if (view === 'codes') {
+    const code = profile().codes.find((c) => c.id === selCode);
+    if (!code) { toast('Select or record a tap code first.'); return; }
+    code.action = newAction(item);
+    if (!code.name) code.name = item.name;
+    save(); renderCodes(); renderInspector();
+    return;
+  }
   if (!id) { toast('Select a key first.'); return; }
   const key = profile().keys[id];
   const wasEmpty = isEmpty(key);
@@ -378,6 +408,7 @@ function keyCommand(cmd, id = sel) {
 // ------------------------------------------------------------------ inspector
 function renderInspector() {
   const box = $('#inspector');
+  if (view === 'codes') { renderCodeInspector(box); return; }
   if (!sel) { box.innerHTML = '<div class="insp-empty">Select a key to configure its actions.</div>'; return; }
   const key = profile().keys[sel];
   const n = KEY_IDS.indexOf(sel) + 1;
@@ -583,6 +614,162 @@ function stopRecording(keep) {
   recording = null;
 }
 
+// ------------------------------------------------------------------ tap codes
+function patternHTML(seq, big) {
+  const keys = profile().keys;
+  return `<div class="pattern ${big ? 'big' : ''}">${seq.map((t) => {
+    const k = keys['B' + t[0]];
+    const color = k && !isEmpty(k) ? k.color : 'gray';
+    return `<span class="tok" title="Key ${t[0]}, ${t.endsWith('-') ? 'long' : 'short'} press"><b class="c-${color}">${t[0]}</b><i class="${t.endsWith('-') ? 'dash' : 'dot'}"></i></span>`;
+  }).join('')}</div>`;
+}
+
+function setView(v) {
+  if (view === v) return;
+  if (codeRec) cancelCodeRecording();
+  view = v;
+  $$('#viewSwitch button').forEach((b) => b.classList.toggle('on', b.dataset.v === v));
+  $('#canvas').classList.toggle('codes-view', v === 'codes');
+  renderKeys(); renderCodes(); renderInspector();
+}
+
+function renderCodes() {
+  const box = $('#codes');
+  if (view !== 'codes') { box.innerHTML = ''; return; }
+  const p = profile();
+  if (selCode && !p.codes.find((c) => c.id === selCode)) selCode = null;
+  const recorder = codeRec ? `<div class="recorder">
+      <div class="rec-title"><span class="rec-dot"></span>Tap your code on the PicoDeck</div>
+      <div class="sub">Use short and long presses on any keys. Stop for a moment when you are done.</div>
+      ${codeRec.tokens.length ? patternHTML(codeRec.tokens, true) : '<div class="pattern"><span class="sub">Waiting for the first press…</span></div>'}
+      <button class="btn ghost" id="cancelRec">Cancel</button>
+    </div>` : '';
+  const rows = p.codes.map((c) => `<div class="code-row ${c.id === selCode ? 'sel' : ''}" data-id="${c.id}">
+      ${patternHTML(c.pattern)}
+      <div class="code-name">${esc(c.name || 'Untitled code')}</div>
+      <div class="code-act">${c.action.type === 'none' ? 'No action' : esc(c.action.name || describe(c.action))}</div>
+    </div>`).join('');
+  box.innerHTML = `<div class="codes-head">
+      <div><div class="codes-title">Tap codes</div><div class="sub">Tap a rhythm of short and long presses across your keys to run an action. Codes are separate from each key's tap, double tap and hold.</div></div>
+      <button class="btn primary" id="newCode" ${codeRec ? 'disabled' : ''}>${icon('plus')}New tap code</button>
+    </div>
+    ${recorder}
+    <div class="code-list">${rows || `<div class="code-empty">No tap codes in this profile yet.<br>Click <b>New tap code</b> and tap a rhythm, for example two quick taps on key 1 and a long press on key 3.</div>`}</div>
+    <div class="legend"><span><span class="tok"><i class="dot"></i></span>short press</span><span><span class="tok"><i class="dash"></i></span>long press (about half a second)</span></div>`;
+  $('#newCode', box).addEventListener('click', () => startCodeRecording(null));
+  const cancel = $('#cancelRec', box);
+  if (cancel) cancel.addEventListener('click', cancelCodeRecording);
+  $$('.code-row', box).forEach((row) => {
+    row.addEventListener('click', () => { selCode = row.dataset.id; renderCodes(); renderInspector(); });
+    dropZone(row, (d) => { if (d.startsWith('cat:')) { selCode = row.dataset.id; assign(null, null, CATALOG[+d.slice(4)]); } });
+  });
+}
+
+async function startCodeRecording(targetId) {
+  if (codeRec) return;
+  codeRec = { tokens: [], target: targetId };
+  renderCodes(); renderInspector();
+  const seq = await api.recordCode();
+  const rec = codeRec;
+  codeRec = null;
+  if (!rec) return;
+  if (!seq || seq.error) { if (seq && seq.error) toast(seq.error, true); renderCodes(); renderInspector(); return; }
+  const problem = codeProblem(seq, rec.target);
+  if (problem) { toast(problem, true); renderCodes(); renderInspector(); return; }
+  const p = profile();
+  let code = p.codes.find((c) => c.id === rec.target);
+  if (code) code.pattern = seq;
+  else { code = { id: 'c' + Date.now().toString(36), name: '', pattern: seq, action: blankAction() }; p.codes.push(code); }
+  selCode = code.id;
+  save(); renderCodes(); renderInspector();
+  toast(code.action.type === 'none' ? 'Code saved. Now pick an action for it from the list on the right.' : 'Code updated.');
+}
+
+function codeProblem(seq, ignoreId) {
+  if (seq.length < 2) return 'A tap code needs at least two presses. One press is a normal tap or hold.';
+  if (seq.length === 2 && seq[0] === seq[1] && seq[0].endsWith('.')) return 'Two quick taps on one key is the double tap gesture. Try a different rhythm.';
+  if (seq.some((t) => +t[0] > cfg.buttons)) return 'That code uses a key that is not set up.';
+  const same = profile().codes.find((c) => c.id !== ignoreId && c.pattern.join(' ') === seq.join(' '));
+  if (same) return `"${same.name || 'Another code'}" already uses that rhythm.`;
+  return '';
+}
+
+function cancelCodeRecording() {
+  codeRec = null;
+  api.cancelRecord();
+  renderCodes(); renderInspector();
+}
+
+function renderCodeInspector(box) {
+  const p = profile();
+  const code = p.codes.find((c) => c.id === selCode);
+  if (!code) { box.innerHTML = `<div class="insp-empty">${codeRec ? 'Recording a tap code…' : 'Select a tap code, or record a new one.'}</div>`; return; }
+  const act = code.action;
+  let body;
+  if (act.type === 'none') {
+    body = `<div class="drop-target" id="actDrop"><div>No action for this code yet.</div><div>Drag one here from the list on the right, or click it in the list.</div></div>`;
+  } else {
+    const cat = catalogFor(act) || CATALOG.find((c) => c.a.type === act.type && ['profile', 'multi'].includes(c.a.type));
+    body = `<div class="action-head" id="actDrop">
+        <div class="a-ico c-${cat ? cat.color : 'gray'}">${icon(actionIcon(act))}</div>
+        <div><div class="a-name">${esc(act.name || 'Action')}</div><div class="a-cat">${esc(cat ? cat.cat : 'Custom')}</div></div>
+        <div class="spacer"></div>
+        <button class="btn primary" id="testBtn">${icon('playsm')}Test</button>
+        <button class="btn ghost" id="removeBtn">Remove</button>
+      </div>
+      <div class="grid2">
+        <label class="lbl">Type</label>
+        <select class="field" id="actType">${TYPES.map(([v, t]) => `<option value="${v}" ${v === act.type ? 'selected' : ''}>${t}</option>`).join('')}</select>
+        ${act.type === 'multi' ? '' : valueRow(act, 'actValue')}
+      </div>
+      ${act.type === 'multi' ? stepsEditor(act) : ''}
+      ${cat && cat.tip ? `<div class="tip">${esc(cat.tip)}</div>` : ''}`;
+  }
+  box.innerHTML = `
+    <div class="insp-left">
+      <div>
+        <label class="lbl">Name</label>
+        <input class="field" id="cName" maxlength="32" placeholder="Untitled code" value="${esc(code.name)}">
+      </div>
+      <div>
+        <label class="lbl">Rhythm</label>
+        ${patternHTML(code.pattern, true)}
+        <div class="sub" style="margin-top:6px">${code.pattern.length} presses</div>
+      </div>
+      <div class="row" style="margin-top:auto">
+        <button class="btn" id="reRec">${icon('dot')}Record again</button>
+        <button class="btn ghost" id="delCode">${icon('trash')}Delete</button>
+      </div>
+    </div>
+    <div class="insp-right">
+      <div class="tabs"><button class="tab on">Action</button></div>
+      <div class="tab-body">${body}</div>
+    </div>`;
+
+  $('#cName').addEventListener('input', (e) => { code.name = e.target.value; save(); $$('.code-row.sel .code-name').forEach((n) => { n.textContent = code.name || 'Untitled code'; }); });
+  $('#reRec').addEventListener('click', () => startCodeRecording(code.id));
+  $('#delCode').addEventListener('click', () => { p.codes = p.codes.filter((c) => c !== code); selCode = null; save(); renderCodes(); renderInspector(); toast('Tap code deleted. Ctrl+Z brings it back.'); });
+  dropZone($('#actDrop'), (d) => { if (d.startsWith('cat:')) assign(null, null, CATALOG[+d.slice(4)]); });
+  const test = $('#testBtn');
+  if (test) test.addEventListener('click', async () => { flashCode(code.id); const r = await api.test(act); toast(r.ok ? r.result : 'Could not run: ' + r.result, !r.ok); });
+  const remove = $('#removeBtn');
+  if (remove) remove.addEventListener('click', () => { code.action = blankAction(); save(); renderCodes(); renderInspector(); });
+  const type = $('#actType');
+  if (type) type.addEventListener('change', () => {
+    const t = type.value;
+    code.action = { type: t, value: t === 'media' ? 'play_pause' : t === 'profile' ? '__next__' : '', name: TYPES.find((x) => x[0] === t)[1], icon: TYPE_ICONS[t] };
+    if (t === 'multi') code.action.steps = [];
+    save(); renderCodes(); renderInspector();
+  });
+  bindValue(box, 'actValue', act, () => { if (act.type === 'media') act.name = MEDIA.find((m) => m[0] === act.value)[1]; renderCodes(); });
+  if (act.type === 'multi') bindSteps(box, act);
+}
+
+function flashCode(id) {
+  const row = $(`.code-row[data-id="${id}"]`);
+  if (row) { row.classList.remove('flash'); void row.offsetWidth; row.classList.add('flash'); }
+}
+
 // ------------------------------------------------------------------ library
 function renderLibrary() {
   const q = $('#search').value.trim().toLowerCase();
@@ -628,7 +815,7 @@ function toast(msg, err) {
   clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2400);
 }
 
-function renderAll() { renderTitlebar(); renderKeys(); renderInspector(); renderLibrary(); }
+function renderAll() { renderTitlebar(); renderKeys(); renderCodes(); renderInspector(); renderLibrary(); }
 
 // ------------------------------------------------------------------ startup
 function isTyping(e) { return ['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName); }
@@ -649,6 +836,7 @@ function bind() {
     const ctrl = e.ctrlKey || e.metaKey;
     if (ctrl && e.key.toLowerCase() === 'z' && !e.shiftKey) { e.preventDefault(); restore(-1); }
     else if (ctrl && (e.key.toLowerCase() === 'y' || (e.key.toLowerCase() === 'z' && e.shiftKey))) { e.preventDefault(); restore(1); }
+    else if (view === 'codes') { /* key shortcuts only apply to the Keys view */ }
     else if (ctrl && e.key.toLowerCase() === 'c' && sel) { e.preventDefault(); keyCommand('copy'); }
     else if (ctrl && e.key.toLowerCase() === 'v' && sel) { e.preventDefault(); keyCommand('paste'); }
     else if (e.key === 'Delete' && sel) { e.preventDefault(); keyCommand('clear'); }
@@ -660,7 +848,10 @@ function bind() {
       select(ids[Math.max(0, Math.min(ids.length - 1, i + step))]);
     }
   });
-  $('#canvas').addEventListener('click', (e) => { if (e.target.id === 'canvas' || e.target.id === 'canvasNote') { sel = null; renderKeys(); renderInspector(); } });
+  $('#canvas').addEventListener('click', (e) => {
+    if (view === 'keys' && (e.target.id === 'canvas' || e.target.id === 'canvasNote')) { sel = null; renderKeys(); renderInspector(); }
+  });
+  $$('#viewSwitch button').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); setView(b.dataset.v); }));
   $('#wMin').addEventListener('click', () => api.win.min());
   $('#wMax').addEventListener('click', () => api.win.max());
   $('#wClose').addEventListener('click', () => api.win.close());
@@ -683,16 +874,27 @@ async function start() {
   api.onStatus((s) => { status = s; renderTitlebar(); });
   api.onActive(({ id, reason }) => {
     if (!cfg.profiles.find((p) => p.id === id)) return;
-    cfg.activeProfile = id; sel = null;
+    cfg.activeProfile = id; sel = null; selCode = null;
     renderAll();
     toast(reason);
   });
+  api.onLive((tokens) => { if (codeRec) { codeRec.tokens = tokens; renderCodes(); } });
+  api.onDown(({ key }) => { const el = $(`#keys .key[data-key="${key}"]`); if (el) { el.classList.remove('hit'); void el.offsetWidth; el.classList.add('hit'); } });
   api.onEvent((ev) => {
-    hitKey(ev.key, ev.gesture);
-    const g = GESTURES.find((x) => x.id === ev.gesture).name;
     const t = new Date(ev.time).toLocaleTimeString();
     const sb = $('#lastEvent');
     sb.className = ev.ok ? '' : 'err';
+    if (ev.code) {
+      const pat = ev.pattern.map((x) => x[0] + (x.endsWith('-') ? '—' : '·')).join(' ');
+      if (ev.id) flashCode(ev.id);
+      sb.textContent = ev.id
+        ? `${t}   Tap code ${pat} "${ev.name || 'Untitled'}": ${ev.ok ? ev.result : 'failed (' + ev.result + ')'}`
+        : `${t}   ${pat}: ${ev.result}`;
+      if (ev.id) toast(`${ev.name || 'Tap code'}: ${ev.ok ? ev.result : ev.result}`, !ev.ok);
+      return;
+    }
+    hitKey(ev.key, ev.gesture);
+    const g = GESTURES.find((x) => x.id === ev.gesture).name;
     sb.textContent = `${t}   Key ${ev.key.slice(1)}, ${g.toLowerCase()}: ${ev.ok ? ev.result : 'failed (' + ev.result + ')'}`;
   });
 }

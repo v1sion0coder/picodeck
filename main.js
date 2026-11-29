@@ -7,6 +7,7 @@ const config = require('./src/config');
 const actions = require('./src/actions');
 const { PicoLink } = require('./src/pico');
 const { foregroundExe } = require('./src/foreground');
+const { Recognizer, classic } = require('./src/gestures');
 
 const CONFIG_FILE = path.join(app.getPath('userData'), 'config.json');
 const ICON = path.join(__dirname, 'assets', 'icon.png');
@@ -137,19 +138,56 @@ function activeProfile() {
   return cfg.profiles.find((p) => p.id === cfg.activeProfile) || cfg.profiles[0];
 }
 
-async function onButton({ key, gesture }) {
-  const n = +key.slice(1);
-  if (n > cfg.buttons) return;
-  const action = activeProfile().keys[key].actions[gesture];
-  let ok = true;
-  let result;
-  try {
-    result = await actions.run(action, { switchProfile });
-  } catch (e) {
-    ok = false;
-    result = e.message;
+// ---- buttons: raw presses -> tap codes or tap / double tap / hold
+const recognizer = new Recognizer();
+let rawFirmware = false;   // true once the Pico sends DOWN/UP (new firmware)
+let recording = null;      // { resolve, timer } while the window records a tap code
+
+recognizer.on('token', (tokens) => { if (recording) send('code:live', tokens); });
+recognizer.on('sequence', onSequence);
+
+function onButton({ key, gesture }) {
+  if (+key.slice(1) > cfg.buttons) return;
+  if (gesture === 'DOWN' || gesture === 'UP') {
+    rawFirmware = true;
+    if (gesture === 'DOWN') send('deck:down', { key });
+    return gesture === 'DOWN' ? recognizer.onDown(key) : recognizer.onUp(key);
   }
-  send('deck:event', { key, gesture, ok, result, time: Date.now() });
+  if (!rawFirmware) runGesture(key, gesture);   // old firmware without DOWN/UP
+}
+
+function onSequence(seq) {
+  if (recording) {
+    const { resolve, timer } = recording;
+    clearTimeout(timer);
+    recording = null;
+    return resolve(seq);
+  }
+  const p = activeProfile();
+  const pattern = seq.join(' ');
+  const code = p.codes.find((c) => c.pattern.join(' ') === pattern);
+  if (code) return runCode(code, seq);
+  const g = classic(seq);
+  if (g) return runGesture(g.key, g.gesture);
+  send('deck:event', { code: true, pattern: seq, ok: false, result: 'No tap code matches this rhythm', time: Date.now() });
+}
+
+async function runAction(action) {
+  try {
+    return { ok: true, result: await actions.run(action, { switchProfile }) };
+  } catch (e) {
+    return { ok: false, result: e.message };
+  }
+}
+
+async function runGesture(key, gesture) {
+  const r = await runAction(activeProfile().keys[key].actions[gesture]);
+  send('deck:event', { key, gesture, ...r, time: Date.now() });
+}
+
+async function runCode(code, seq) {
+  const r = await runAction(code.action);
+  send('deck:event', { code: true, id: code.id, name: code.name, pattern: seq, ...r, time: Date.now() });
 }
 
 function applyStartup() {
@@ -173,6 +211,18 @@ ipcMain.handle('deck:test', async (_e, action) => {
     return { ok: false, result: e.message };
   }
 });
+ipcMain.handle('code:record', () => new Promise((resolve) => {
+  if (recording) { clearTimeout(recording.timer); recording.resolve(null); }
+  if (!rawFirmware && !pico.status.connected) return resolve({ error: 'Connect your PicoDeck first' });
+  recognizer.tokens = [];
+  const timer = setTimeout(() => { recording = null; resolve(null); }, 20000);
+  recording = { resolve, timer };
+}));
+ipcMain.handle('code:cancel', () => {
+  if (recording) { clearTimeout(recording.timer); const r = recording.resolve; recording = null; r(null); }
+  return true;
+});
+ipcMain.handle('deck:info', () => ({ rawFirmware }));
 ipcMain.handle('dialog:pickFile', async () => {
   const r = await dialog.showOpenDialog(win, {
     title: 'Choose an app or file',

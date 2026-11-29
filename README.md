@@ -8,6 +8,7 @@ Shortcut buttons for your PC, powered by a **Raspberry Pi Pico**, and a Windows 
 
 ## Features
 
+- **Tap codes (new in 1.2):** tap a rhythm of short and long presses across your keys to run an action, so a few buttons can trigger any number of commands
 - Tap, double tap and hold on every button: three actions per button
 - Drag and drop actions: Discord mute and deafen, OBS hotkeys, media keys, volume, screenshots, websites, apps, typed text and custom hotkeys
 - Multi actions that run several steps in a row, with waits in between

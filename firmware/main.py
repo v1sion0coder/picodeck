@@ -1,6 +1,7 @@
 # Pico Stream Deck firmware (MicroPython)
 # Sends button events to the PC over USB, one per line:
-#     B1 TAP     B1 DOUBLE     B1 HOLD
+#     B1 DOWN    B1 UP         (every press and release, used for tap codes)
+#     B1 TAP     B1 DOUBLE     B1 HOLD   (for older PicoDeck versions)
 # The PC app decides what each event does. The PC can send "PING".
 # The Pico's own green LED flashes while any button is held down.
 #
@@ -45,8 +46,10 @@ class Button:
             self.down = True
             self.t_down = now
             self.held = False
+            emit(self.n, "DOWN")
         elif stable and self.raw == 1 and self.down:            # released
             self.down = False
+            emit(self.n, "UP")
             if self.held:
                 self.taps = 0
             else:
