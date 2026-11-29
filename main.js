@@ -7,7 +7,7 @@ const config = require('./src/config');
 const actions = require('./src/actions');
 const { PicoLink } = require('./src/pico');
 const { foregroundExe } = require('./src/foreground');
-const { Recognizer, classic } = require('./src/gestures');
+const { Recognizer, resolve: resolveSequence, startsWith, TIMING } = require('./src/gestures');
 
 const CONFIG_FILE = path.join(app.getPath('userData'), 'config.json');
 const ICON = path.join(__dirname, 'assets', 'icon.png');
@@ -31,7 +31,10 @@ function init() {
   app.setAppUserModelId('PicoDeck');
   createWindow();
   createTray();
-  pico.on('status', (s) => send('deck:status', s));
+  pico.on('status', (s) => {
+    if (!s.connected) recognizer.reset();
+    send('deck:status', s);
+  });
   pico.on('button', onButton);
   pico.start();
   setInterval(watchForeground, 700);
@@ -139,12 +142,68 @@ function activeProfile() {
 }
 
 // ---- buttons: raw presses -> tap codes or tap / double tap / hold
-const recognizer = new Recognizer();
 let rawFirmware = false;   // true once the Pico sends DOWN/UP (new firmware)
 let recording = null;      // { resolve, timer } while the window records a tap code
 
+const has = (a) => !!a && a.type !== 'none';
+const keyOf = (id) => activeProfile().keys[id];
+const repeats = (id) => !!keyOf(id).repeat && has(keyOf(id).actions.TAP);
+const hasDouble = (id) => !repeats(id) && has(keyOf(id).actions.DOUBLE);
+
+// Tells the recognizer what could still follow, so it only waits when it must.
+const planner = {
+  timing: () => TIMING[cfg.settings.speed] || TIMING.normal,
+  canExtend(tokens) {
+    if (recording) return true;
+    if (activeProfile().codes.some((c) => c.pattern.length > tokens.length && startsWith(c.pattern, tokens))) return true;
+    return tokens.length === 1 && tokens[0].endsWith('.') && hasDouble('B' + tokens[0][0]);
+  },
+  continues(tokens, key) {
+    if (recording) return true;
+    const n = key.slice(1);
+    if (activeProfile().codes.some((c) => c.pattern.length > tokens.length && startsWith(c.pattern, tokens) && c.pattern[tokens.length][0] === n)) return true;
+    return tokens.length === 1 && tokens[0] === n + '.' && hasDouble(key);
+  },
+  instant(key) {
+    if (recording) return false;
+    if (repeats(key)) return true;
+    const a = keyOf(key).actions;
+    const n = key.slice(1);
+    return !has(a.DOUBLE) && !has(a.HOLD) && !activeProfile().codes.some((c) => c.pattern[0][0] === n);
+  },
+};
+
+const recognizer = new Recognizer(planner);
 recognizer.on('token', (tokens) => { if (recording) send('code:live', tokens); });
 recognizer.on('sequence', onSequence);
+recognizer.on('press', onInstantPress);
+recognizer.on('release', stopRepeat);
+
+// Repeat while held: fire, wait a moment, then fire again and again until release.
+const REPEAT_DELAY = 380;
+const REPEAT_EVERY = 70;
+const repeating = {};   // key -> { timer, until }
+
+function onInstantPress(key) {
+  runGesture(key, 'TAP');
+  if (!repeats(key)) return;
+  const action = keyOf(key).actions.TAP;
+  const r = { timer: null, until: Date.now() + 30000 };
+  repeating[key] = r;
+  const tick = async () => {
+    if (repeating[key] !== r || Date.now() > r.until) return stopRepeat(key);
+    await runAction(action);
+    send('deck:down', { key });   // flashes the key in the window
+    if (repeating[key] === r) r.timer = setTimeout(tick, REPEAT_EVERY);
+  };
+  r.timer = setTimeout(tick, REPEAT_DELAY);
+}
+
+function stopRepeat(key) {
+  const r = repeating[key];
+  if (r) clearTimeout(r.timer);
+  delete repeating[key];
+}
 
 function onButton({ key, gesture }) {
   if (+key.slice(1) > cfg.buttons) return;
@@ -156,7 +215,7 @@ function onButton({ key, gesture }) {
   if (!rawFirmware) runGesture(key, gesture);   // old firmware without DOWN/UP
 }
 
-function onSequence(seq) {
+async function onSequence(seq) {
   if (recording) {
     const { resolve, timer } = recording;
     clearTimeout(timer);
@@ -164,12 +223,15 @@ function onSequence(seq) {
     return resolve(seq);
   }
   const p = activeProfile();
-  const pattern = seq.join(' ');
-  const code = p.codes.find((c) => c.pattern.join(' ') === pattern);
-  if (code) return runCode(code, seq);
-  const g = classic(seq);
-  if (g) return runGesture(g.key, g.gesture);
-  send('deck:event', { code: true, pattern: seq, ok: false, result: 'No tap code matches this rhythm', time: Date.now() });
+  const parts = resolveSequence(seq, p.codes, hasDouble);
+  if (!parts) {
+    send('deck:event', { code: true, pattern: seq, ok: false, result: 'No tap code matches this rhythm', time: Date.now() });
+    return;
+  }
+  for (const part of parts) {
+    if (part.code) await runCode(part.code, part.pattern);
+    else await runGesture(part.key, part.gesture);
+  }
 }
 
 async function runAction(action) {

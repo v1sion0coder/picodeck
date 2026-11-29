@@ -14,7 +14,8 @@ import machine, time, sys, select
 BUTTON_PINS = [15, 13, 12, 11, 10, 9, 8, 7]   # B1 .. B8
 HOLD_MS     = 600     # hold this long = HOLD
 DOUBLE_MS   = 300     # second tap within this time = DOUBLE
-DEBOUNCE_MS = 30
+DEBOUNCE_MS = 25     # ignore contact bounce this long after a change
+CONFIRM_READS = 2
 
 onboard = machine.Pin("LED", machine.Pin.OUT)
 
@@ -24,11 +25,13 @@ def emit(n, kind):
 
 
 class Button:
+    # Fast debounce: a press counts after 2 matching reads in a row (about 2 ms),
+    # then the button ignores bounce for DEBOUNCE_MS. Presses reach the PC at once.
     def __init__(self, n, gp):
         self.n = n
         self.pin = machine.Pin(gp, machine.Pin.IN, machine.Pin.PULL_UP)
-        self.raw = self.pin.value()
-        self.changed = time.ticks_ms()
+        self.changed = time.ticks_add(time.ticks_ms(), -DEBOUNCE_MS)
+        self.count = 0
         self.down = False
         self.t_down = 0
         self.t_up = 0
@@ -36,26 +39,29 @@ class Button:
         self.held = False
 
     def update(self, now):
-        raw = self.pin.value()
-        if raw != self.raw:
-            self.raw = raw
+        pressed = self.pin.value() == 0
+        if pressed != self.down and time.ticks_diff(now, self.changed) >= DEBOUNCE_MS:
+            self.count += 1
+        else:
+            self.count = 0
+        if self.count >= CONFIRM_READS:
+            self.count = 0
             self.changed = now
-        stable = time.ticks_diff(now, self.changed) >= DEBOUNCE_MS
+            if pressed:                                          # pressed
+                self.down = True
+                self.t_down = now
+                self.held = False
+                emit(self.n, "DOWN")
+            else:                                                # released
+                self.down = False
+                emit(self.n, "UP")
+                if self.held:
+                    self.taps = 0
+                else:
+                    self.taps += 1
+                    self.t_up = now
 
-        if stable and self.raw == 0 and not self.down:          # pressed
-            self.down = True
-            self.t_down = now
-            self.held = False
-            emit(self.n, "DOWN")
-        elif stable and self.raw == 1 and self.down:            # released
-            self.down = False
-            emit(self.n, "UP")
-            if self.held:
-                self.taps = 0
-            else:
-                self.taps += 1
-                self.t_up = now
-
+    def _legacy(self, now):
         if self.down and not self.held and time.ticks_diff(now, self.t_down) >= HOLD_MS:
             self.held = True
             self.taps = 0
@@ -82,6 +88,7 @@ while True:
     now = time.ticks_ms()
     for b in buttons:
         b.update(now)
+        b._legacy(now)
     onboard.value(1 if any(b.down for b in buttons) else 0)
     while poll.poll(0):
         ch = sys.stdin.read(1)
@@ -91,4 +98,4 @@ while True:
             buf = ""
         else:
             buf += ch
-    time.sleep_ms(5)
+    time.sleep_ms(1)

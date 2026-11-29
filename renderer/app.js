@@ -210,6 +210,34 @@ function renderTitlebar() {
   $$('#btnCount button').forEach((b) => b.classList.toggle('on', +b.dataset.n === cfg.buttons));
   $('#setTray').checked = !!cfg.settings.closeToTray;
   $('#setStartup').checked = !!cfg.settings.startWithWindows;
+  const sp = cfg.settings.speed || 'normal';
+  $$('#speed button').forEach((b) => b.classList.toggle('on', b.dataset.s === sp));
+  $('#speedHint').textContent = SPEED_HINTS[sp];
+}
+
+// Same timings as src/gestures.js
+const TIMING = { fast: { longMs: 300, gapMs: 220 }, normal: { longMs: 400, gapMs: 320 }, relaxed: { longMs: 550, gapMs: 480 } };
+const SPEED_HINTS = {
+  fast: 'Hold = 0.3 s. Double taps must be quick.',
+  normal: 'Hold = 0.4 s. Good for most people.',
+  relaxed: 'Hold = 0.55 s. More time for double taps and tap codes.',
+};
+
+// How fast a key reacts, worked out the same way the app decides it.
+function keySpeed(id) {
+  const key = profile().keys[id];
+  const has = (a) => a && a.type !== 'none';
+  const n = id.slice(1);
+  if (key.repeat && has(key.actions.TAP)) return { instant: true, text: 'Fires the moment you press it and repeats while you hold it.' };
+  const codeStart = profile().codes.some((c) => c.pattern[0] && c.pattern[0][0] === n);
+  if (!has(key.actions.DOUBLE) && !has(key.actions.HOLD) && !codeStart) return { instant: true, text: 'Fires the moment you press it.' };
+  const t = TIMING[cfg.settings.speed] || TIMING.normal;
+  const why = [];
+  if (has(key.actions.DOUBLE)) why.push('double tap');
+  if (has(key.actions.HOLD)) why.push('hold');
+  if (codeStart) why.push('tap codes');
+  const wait = has(key.actions.DOUBLE) || codeStart ? `waits ${(t.gapMs / 1000).toFixed(2).replace(/0$/, '')} s after release` : 'fires on release';
+  return { instant: false, text: `Tap ${wait} because this key also has ${why.join(' and ')}. Remove those for instant taps.` };
 }
 
 function renderProfileMenu() {
@@ -437,6 +465,13 @@ function renderInspector() {
       ${act.type === 'multi' ? stepsEditor(act) : ''}
       ${cat && cat.tip ? `<div class="tip">${esc(cat.tip)}</div>` : ''}`;
   }
+  const repeatOn = key.repeat && key.actions.TAP.type !== 'none';
+  if (repeatOn && gest !== 'TAP') body = `<div class="tip warn">Repeat while held is on for this key, so ${gest === 'DOUBLE' ? 'double tap' : 'hold'} is off. Turn it off on the Tap tab to use it.</div>` + body;
+  const speed = keySpeed(sel);
+  const foot = `<div class="key-foot">
+      ${gest === 'TAP' && act.type !== 'none' ? `<label class="menu-row check repeat-row"><input type="checkbox" id="kRepeat" ${key.repeat ? 'checked' : ''}><i class="box"></i><span>Repeat while held<small>Great for volume and scrolling. Turns off double tap and hold.</small></span></label>` : ''}
+      <div class="speed-note ${speed.instant ? 'fast' : ''}">${icon('zap', 14)}<span>${esc(speed.text)}</span></div>
+    </div>`;
 
   box.innerHTML = `
     <div class="insp-left">
@@ -460,8 +495,11 @@ function renderInspector() {
     <div class="insp-right">
       <div class="tabs">${tabs}</div>
       <div class="tab-body">${body}</div>
+      ${foot}
     </div>`;
 
+  const rep = $('#kRepeat');
+  if (rep) rep.addEventListener('change', () => { key.repeat = rep.checked; save(); renderKeys(); renderInspector(); });
   $$('.tab', box).forEach((t) => t.addEventListener('click', () => { gest = t.dataset.g; renderInspector(); }));
   $('#kTitle').addEventListener('input', (e) => { key.label = e.target.value; key.auto = false; save(); renderKeys(); refreshPreview(); });
   $$('#icons button', box).forEach((b) => b.addEventListener('click', () => { key.icon = b.dataset.i; key.auto = false; save(); renderKeys(); renderInspector(); }));
@@ -859,6 +897,7 @@ function bind() {
   $$('#btnCount button').forEach((b) => b.addEventListener('click', () => { cfg.buttons = +b.dataset.n; save(); renderAll(); }));
   $('#setTray').addEventListener('change', (e) => { cfg.settings.closeToTray = e.target.checked; save(false); });
   $('#setStartup').addEventListener('change', (e) => { cfg.settings.startWithWindows = e.target.checked; save(false); });
+  $$('#speed button').forEach((b) => b.addEventListener('click', () => { cfg.settings.speed = b.dataset.s; save(false); renderTitlebar(); renderInspector(); }));
 }
 
 async function start() {

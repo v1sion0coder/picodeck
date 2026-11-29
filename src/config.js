@@ -6,7 +6,7 @@ const KEY_IDS = ['B1', 'B2', 'B3', 'B4', 'B5', 'B6', 'B7', 'B8'];
 const GESTURES = ['TAP', 'DOUBLE', 'HOLD'];
 
 function emptyKey() {
-  return { label: '', icon: '', color: 'gray', auto: true, actions: { TAP: none(), DOUBLE: none(), HOLD: none() } };
+  return { label: '', icon: '', color: 'gray', auto: true, repeat: false, actions: { TAP: none(), DOUBLE: none(), HOLD: none() } };
 }
 function none() { return { type: 'none', value: '', name: '', icon: '' }; }
 
@@ -41,7 +41,7 @@ function defaultConfig() {
     version: 2,
     buttons: 3,
     activeProfile: 'p1',
-    settings: { closeToTray: true, startWithWindows: false },
+    settings: { closeToTray: true, startWithWindows: false, speed: 'normal' },
     profiles: [{ id: 'p1', name: 'Streaming', keys }],
   };
 }
@@ -52,6 +52,7 @@ function normalize(cfg) {
   cfg.version = 2;
   cfg.buttons = [1, 3, 8].includes(+cfg.buttons) ? +cfg.buttons : 3;
   cfg.settings = Object.assign({}, base.settings, cfg.settings || {});
+  if (!['fast', 'normal', 'relaxed'].includes(cfg.settings.speed)) cfg.settings.speed = 'normal';
   for (const p of cfg.profiles) {
     p.id = p.id || 'p' + Math.random().toString(36).slice(2, 8);
     p.name = p.name || 'Profile';
@@ -69,6 +70,7 @@ function normalize(cfg) {
       const key = Object.assign(emptyKey(), p.keys[k] || {});
       key.actions = Object.assign({}, emptyKey().actions, key.actions || {});
       for (const g of GESTURES) key.actions[g] = Object.assign(none(), key.actions[g] || {});
+      key.repeat = !!key.repeat;
       p.keys[k] = key;
     }
   }

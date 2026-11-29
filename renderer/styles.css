@@ -62,7 +62,7 @@ button, input, select { font: inherit; color: inherit; }
   box-shadow: 0 8px 24px rgba(0, 0, 0, .45);
 }
 .menu.open { display: block; }
-.menu.settings { left: auto; right: 0; width: 290px; padding: 6px 4px; }
+.menu.settings { left: auto; right: 0; width: 330px; padding: 6px 4px; }
 .menu-item { display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 10px; border-radius: 4px; color: var(--text); cursor: default; }
 .menu-item:hover { background: var(--surface-3); }
 .menu-item .tick { width: 14px; color: var(--accent); }
@@ -81,6 +81,18 @@ button, input, select { font: inherit; color: inherit; }
 .seg button + button { border-left: 1px solid var(--border-2); }
 .seg button:hover { background: var(--surface-3); }
 .seg button.on { background: var(--accent); color: #fff; }
+.seg.wide button { width: auto; padding: 0 10px; }
+.menu-hint { padding: 0 10px 6px; font-size: 11.5px; color: var(--text-3); }
+
+/* key speed + repeat (inspector footer) */
+.key-foot { flex: none; display: flex; align-items: center; gap: 18px; padding: 8px 16px 10px; border-top: 1px solid var(--border); }
+.repeat-row { padding: 0; gap: 8px; justify-content: flex-start; flex: none; }
+.repeat-row span { display: flex; flex-direction: column; font-size: 13px; line-height: 1.25; }
+.repeat-row small { color: var(--text-3); font-size: 11.5px; }
+.speed-note { display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--text-3); font-size: 12px; line-height: 1.3; }
+.speed-note svg { flex: none; }
+.speed-note.fast { color: #6fcf8f; }
+.tip.warn { margin: 0 0 12px; border-left-color: #d9a441; }
 
 /* ---------------- body ---------------- */
 .body { display: grid; grid-template-columns: 1fr 290px; min-height: 0; }

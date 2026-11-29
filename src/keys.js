@@ -44,7 +44,7 @@ async function hotkey(combo) {
   const vks = combo.split('+').filter((s) => s.trim()).map(toVk);
   if (!vks.length) throw new Error('Empty hotkey');
   vks.forEach(press);
-  await sleep(35);
+  await sleep(15);
   [...vks].reverse().forEach(release);
 }
 
@@ -52,7 +52,7 @@ async function media(name) {
   const vk = MEDIA[name];
   if (!vk) throw new Error(`Unknown media key "${name}"`);
   press(vk);
-  await sleep(20);
+  await sleep(8);
   release(vk);
 }
 
