@@ -1,0 +1,21 @@
+{
+  "name": "picodeck",
+  "productName": "PicoDeck",
+  "version": "1.1.0",
+  "description": "PicoDeck - a DIY stream deck for the Raspberry Pi Pico",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "build": "node build.js"
+  },
+  "dependencies": {
+    "@serialport/parser-readline": "^13.0.0",
+    "koffi": "^3.3.8",
+    "serialport": "^13.0.0"
+  },
+  "devDependencies": {
+    "@electron/packager": "^20.3.1",
+    "electron": "^45.5.0"
+  }
+}

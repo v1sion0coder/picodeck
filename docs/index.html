@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PicoDeck – a DIY stream deck for the Raspberry Pi Pico</title>
+<meta name="description" content="Build a stream deck from a Raspberry Pi Pico and a few buttons. Free Windows app with tap, double tap and hold actions, profiles and multi actions.">
+<link rel="icon" href="icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="nav">
+  <div class="wrap nav-inner">
+    <a class="brand" href="#"><img src="icon.png" alt="" width="24" height="24">PicoDeck</a>
+    <nav>
+      <a href="#features">Features</a>
+      <a href="#build">Build one</a>
+      <a href="#install">Install</a>
+      <a href="https://github.com/v1sion0coder/picodeck">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <section class="hero wrap">
+    <p class="eyebrow">Version 1.1 · Windows 10 and 11 · Free</p>
+    <h1>A stream deck you build yourself.</h1>
+    <p class="lead">PicoDeck turns a Raspberry Pi Pico and a few push buttons into a control deck for Discord, OBS, music and anything else on your PC. Set up every button in the PicoDeck app.</p>
+    <div class="cta">
+      <a class="btn primary" id="download" href="https://github.com/v1sion0coder/picodeck/releases/latest/download/PicoDeck-win-x64.zip">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5V15M7.5 10.5 12 15l4.5-4.5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
+        Download for Windows
+      </a>
+      <a class="btn" href="https://github.com/v1sion0coder/picodeck">View source</a>
+    </div>
+    <p class="meta">PicoDeck-win-x64.zip · 153 MB · <a href="https://github.com/v1sion0coder/picodeck/releases">All releases</a></p>
+  </section>
+
+  <section class="shot wrap">
+    <img src="screenshot.png" alt="The PicoDeck app: three keys on the left, the key settings at the bottom and the action list on the right" width="1602" height="1003">
+  </section>
+
+  <section id="features" class="wrap section">
+    <h2>What it does</h2>
+    <div class="features">
+      <div class="feature">
+        <h3>Three actions per button</h3>
+        <p>Every button knows a tap, a double tap and a hold. Three buttons give you nine actions.</p>
+      </div>
+      <div class="feature">
+        <h3>Drag and drop</h3>
+        <p>Drag an action onto a key: Discord mute and deafen, OBS recording and streaming, media keys, volume, screenshots, websites, apps and typed text.</p>
+      </div>
+      <div class="feature">
+        <h3>Multi actions</h3>
+        <p>One press can run several steps in a row, with waits in between. Open OBS, wait two seconds, start recording.</p>
+      </div>
+      <div class="feature">
+        <h3>Profiles</h3>
+        <p>Keep separate setups for streaming and gaming. A button can switch profiles, and smart profiles switch on their own when a chosen app is in front.</p>
+      </div>
+      <div class="feature">
+        <h3>Hotkey recorder</h3>
+        <p>Click Record and press the keys. Copy and paste keys, undo and redo, and export profiles to share them.</p>
+      </div>
+      <div class="feature">
+        <h3>Stays out of the way</h3>
+        <p>PicoDeck sits in the tray and can start with Windows, so your buttons always work.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="build" class="wrap section">
+    <h2>Build one</h2>
+    <div class="cols">
+      <div>
+        <h3>You need</h3>
+        <ul class="list">
+          <li>Raspberry Pi Pico (the plain one works, no Wi-Fi needed) with pin headers</li>
+          <li>A breadboard</li>
+          <li>1, 3 or up to 8 push buttons</li>
+          <li>Jumper wires</li>
+          <li>A USB cable that carries data, not only power</li>
+        </ul>
+        <h3>Wiring</h3>
+        <p>Connect one side of each button to its Pico pin and the other side to GND. No resistors are needed. Placing the buttons across the middle gap of the breadboard, about 2 cm apart, makes them easy to press.</p>
+      </div>
+      <div>
+        <table class="pins">
+          <thead><tr><th>Button</th><th>Pico pin</th><th>GPIO</th></tr></thead>
+          <tbody>
+            <tr><td>1</td><td>20</td><td>GP15</td></tr>
+            <tr><td>2</td><td>17</td><td>GP13</td></tr>
+            <tr><td>3</td><td>16</td><td>GP12</td></tr>
+            <tr><td>4</td><td>15</td><td>GP11</td></tr>
+            <tr><td>5</td><td>14</td><td>GP10</td></tr>
+            <tr><td>6</td><td>12</td><td>GP9</td></tr>
+            <tr><td>7</td><td>11</td><td>GP8</td></tr>
+            <tr><td>8</td><td>10</td><td>GP7</td></tr>
+            <tr class="gnd"><td>All</td><td>18</td><td>GND</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section id="install" class="wrap section">
+    <h2>Install</h2>
+    <ol class="steps">
+      <li>
+        <h3>Put MicroPython on the Pico</h3>
+        <p>Hold the BOOTSEL button while you plug the Pico in. A drive called RPI-RP2 appears. Copy the <a href="https://micropython.org/download/RPI_PICO/">MicroPython .uf2 file</a> onto it.</p>
+      </li>
+      <li>
+        <h3>Copy the PicoDeck firmware</h3>
+        <p>Download <a href="https://github.com/v1sion0coder/picodeck/releases/latest/download/main.py">main.py</a> and save it to the Pico with Thonny, or run <code>mpremote cp main.py :main.py</code>.</p>
+      </li>
+      <li>
+        <h3>Run the app</h3>
+        <p>Download PicoDeck, unzip the folder anywhere and open <code>PicoDeck.exe</code>. It finds the Pico by itself. Keep all files in the folder together.</p>
+        <p class="note">PicoDeck is not code-signed, so Windows may show "Windows protected your PC" the first time. Click <em>More info</em>, then <em>Run anyway</em>.</p>
+      </li>
+    </ol>
+    <div class="cta center">
+      <a class="btn primary" href="https://github.com/v1sion0coder/picodeck/releases/latest/download/PicoDeck-win-x64.zip">Download PicoDeck</a>
+    </div>
+  </section>
+</main>
+
+<footer class="footer">
+  <div class="wrap footer-inner">
+    <span>PicoDeck</span>
+    <span><a href="https://github.com/v1sion0coder/picodeck">Source code</a> · <a href="https://github.com/v1sion0coder/picodeck/issues">Report a problem</a></span>
+  </div>
+</footer>
+</body>
+</html>

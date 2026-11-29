@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:">
+<title>PicoDeck</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="titlebar">
+    <div class="app-mark"><i></i><i></i><i></i></div>
+    <span class="app-name">PicoDeck</span>
+    <div class="menu-anchor">
+      <button class="profile-btn" id="profileBtn"><span id="profileName">Profile</span><span class="chev" id="profileChev"></span></button>
+      <div class="menu" id="profileMenu"></div>
+    </div>
+    <div class="drag"></div>
+    <div class="status" id="status"><i class="dot"></i><span id="statusText">Searching</span></div>
+    <div class="menu-anchor">
+      <button class="tb-btn" id="settingsBtn" title="Settings"></button>
+      <div class="menu settings" id="settingsMenu">
+        <div class="menu-title">Device</div>
+        <div class="menu-row"><span>Keys wired</span>
+          <div class="seg" id="btnCount"><button data-n="1">1</button><button data-n="3">3</button><button data-n="8">8</button></div>
+        </div>
+        <div class="menu-sep"></div>
+        <div class="menu-title">App</div>
+        <label class="menu-row check"><span>Keep running in the tray when closed</span><input type="checkbox" id="setTray"><i class="box"></i></label>
+        <label class="menu-row check"><span>Start with Windows</span><input type="checkbox" id="setStartup"><i class="box"></i></label>
+      </div>
+    </div>
+    <div class="winbtns">
+      <button id="wMin" title="Minimize"><svg viewBox="0 0 10 10"><path d="M0 5h10"/></svg></button>
+      <button id="wMax" title="Maximize"><svg viewBox="0 0 10 10"><rect x=".5" y=".5" width="9" height="9"/></svg></button>
+      <button id="wClose" class="close" title="Close"><svg viewBox="0 0 10 10"><path d="M0 0l10 10M10 0L0 10"/></svg></button>
+    </div>
+  </header>
+
+  <main class="body">
+    <section class="workspace">
+      <div class="canvas" id="canvas">
+        <div class="keys" id="keys"></div>
+        <p class="canvas-note" id="canvasNote">Top to bottom, same order as on your breadboard. Drag a key onto another to swap them.</p>
+      </div>
+      <div class="inspector" id="inspector"></div>
+    </section>
+
+    <aside class="library">
+      <div class="search"><span id="searchIco"></span><input id="search" placeholder="Search" spellcheck="false"></div>
+      <div class="lib-list" id="library"></div>
+    </aside>
+  </main>
+
+  <footer class="statusbar">
+    <span id="lastEvent">No key presses yet</span>
+    <span class="sb-right" id="version"></span>
+  </footer>
+
+  <div id="ctx" class="menu ctx"></div>
+  <div id="modal" class="modal"></div>
+  <div id="toast" class="toast"></div>
+  <script src="icons.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
