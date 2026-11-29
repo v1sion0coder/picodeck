@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PicoDeck – a DIY stream deck for the Raspberry Pi Pico</title>
-<meta name="description" content="Build a stream deck from a Raspberry Pi Pico and a few buttons. Free Windows app with tap, double tap and hold actions, profiles and multi actions.">
+<title>PicoDeck – shortcut buttons for your PC, powered by a Raspberry Pi Pico</title>
+<meta name="description" content="PicoDeck is a free Windows app for Raspberry Pi Pico shortcut buttons, with tap, double tap and hold actions, profiles and multi actions.">
 <link rel="icon" href="icon.png">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -14,7 +14,6 @@
     <a class="brand" href="#"><img src="icon.png" alt="" width="24" height="24">PicoDeck</a>
     <nav>
       <a href="#features">Features</a>
-      <a href="#build">Build one</a>
       <a href="#install">Install</a>
       <a href="https://github.com/v1sion0coder/picodeck">GitHub</a>
     </nav>
@@ -24,7 +23,7 @@
 <main>
   <section class="hero wrap">
     <p class="eyebrow">Version 1.1 · Windows 10 and 11 · Free</p>
-    <h1>A stream deck you build yourself.</h1>
+    <h1>A few buttons. All your shortcuts.</h1>
     <p class="lead">PicoDeck turns a Raspberry Pi Pico and a few push buttons into a control deck for Discord, OBS, music and anything else on your PC. Set up every button in the PicoDeck app.</p>
     <div class="cta">
       <a class="btn primary" id="download" href="https://github.com/v1sion0coder/picodeck/releases/latest/download/PicoDeck-win-x64.zip">
@@ -66,40 +65,6 @@
       <div class="feature">
         <h3>Stays out of the way</h3>
         <p>PicoDeck sits in the tray and can start with Windows, so your buttons always work.</p>
-      </div>
-    </div>
-  </section>
-
-  <section id="build" class="wrap section">
-    <h2>Build one</h2>
-    <div class="cols">
-      <div>
-        <h3>You need</h3>
-        <ul class="list">
-          <li>Raspberry Pi Pico (the plain one works, no Wi-Fi needed) with pin headers</li>
-          <li>A breadboard</li>
-          <li>1, 3 or up to 8 push buttons</li>
-          <li>Jumper wires</li>
-          <li>A USB cable that carries data, not only power</li>
-        </ul>
-        <h3>Wiring</h3>
-        <p>Connect one side of each button to its Pico pin and the other side to GND. No resistors are needed. Placing the buttons across the middle gap of the breadboard, about 2 cm apart, makes them easy to press.</p>
-      </div>
-      <div>
-        <table class="pins">
-          <thead><tr><th>Button</th><th>Pico pin</th><th>GPIO</th></tr></thead>
-          <tbody>
-            <tr><td>1</td><td>20</td><td>GP15</td></tr>
-            <tr><td>2</td><td>17</td><td>GP13</td></tr>
-            <tr><td>3</td><td>16</td><td>GP12</td></tr>
-            <tr><td>4</td><td>15</td><td>GP11</td></tr>
-            <tr><td>5</td><td>14</td><td>GP10</td></tr>
-            <tr><td>6</td><td>12</td><td>GP9</td></tr>
-            <tr><td>7</td><td>11</td><td>GP8</td></tr>
-            <tr><td>8</td><td>10</td><td>GP7</td></tr>
-            <tr class="gnd"><td>All</td><td>18</td><td>GND</td></tr>
-          </tbody>
-        </table>
       </div>
     </div>
   </section>

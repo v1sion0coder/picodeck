@@ -1,6 +1,6 @@
 # PicoDeck
 
-A do-it-yourself stream deck built from a **Raspberry Pi Pico**, a breadboard and a few push buttons, plus a Windows app to set up what every button does.
+Shortcut buttons for your PC, powered by a **Raspberry Pi Pico**, and a Windows app to set up what every button does.
 
 **Website and download:** https://v1sion0coder.github.io/picodeck/
 
@@ -15,21 +15,6 @@ A do-it-yourself stream deck built from a **Raspberry Pi Pico**, a breadboard an
 - Hotkey recorder, copy and paste keys, undo and redo, profile export and import
 - Runs in the tray and can start with Windows
 - Works with 1, 3 or 8 buttons
-
-## Hardware
-
-| Button | Pico pin | GPIO |
-|-------:|---------:|-----:|
-| 1 | 20 | GP15 |
-| 2 | 17 | GP13 |
-| 3 | 16 | GP12 |
-| 4 | 15 | GP11 |
-| 5 | 14 | GP10 |
-| 6 | 12 | GP9 |
-| 7 | 11 | GP8 |
-| 8 | 10 | GP7 |
-
-Each button connects its GPIO pin to GND. No resistors are needed; the Pico's internal pull-ups are used.
 
 ## Setup
 
