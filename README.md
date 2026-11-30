@@ -8,7 +8,8 @@ Shortcut buttons for your PC, powered by a **Raspberry Pi Pico**, and a Windows 
 
 ## Features
 
-- **Instant buttons (new in 1.3):** tap-only keys fire on press, holds fire while still held, repeat while held, no lost presses on fast presses, and a Quick / Normal / Relaxed button timing setting
+- **Updates in the app (new in 1.4):** PicoDeck checks GitHub for new versions and updates itself with one click
+- **Instant buttons (1.3):** tap-only keys fire on press, holds fire while still held, repeat while held, no lost presses on fast presses, and a Quick / Normal / Relaxed button timing setting
 - **Tap codes:** tap a rhythm of short and long presses across your keys to run an action, so a few buttons can trigger any number of commands
 - Tap, double tap and hold on every button: three actions per button
 - Drag and drop actions: Discord mute and deafen, OBS hotkeys, media keys, volume, screenshots, websites, apps, typed text and custom hotkeys

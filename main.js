@@ -8,6 +8,7 @@ const actions = require('./src/actions');
 const { PicoLink } = require('./src/pico');
 const { foregroundExe } = require('./src/foreground');
 const { Recognizer, resolve: resolveSequence, startsWith, TIMING } = require('./src/gestures');
+const updater = require('./src/updater');
 
 const CONFIG_FILE = path.join(app.getPath('userData'), 'config.json');
 const ICON = path.join(__dirname, 'assets', 'icon.png');
@@ -38,7 +39,54 @@ function init() {
   pico.on('button', onButton);
   pico.start();
   setInterval(watchForeground, 700);
+  setTimeout(autoCheckUpdate, 4000);
+  setInterval(autoCheckUpdate, 6 * 60 * 60 * 1000);
 }
+
+// ---- updates
+let update = null;          // newest release info, once known
+let updating = false;
+let updateNotified = '';
+
+async function checkUpdate() {
+  update = await updater.check();
+  if (update.available) send('update:available', update);
+  return update;
+}
+
+async function autoCheckUpdate() {
+  try {
+    await checkUpdate();
+    if (update.available && updateNotified !== update.version && (!win || !win.isVisible()) && Notification.isSupported()) {
+      updateNotified = update.version;
+      const n = new Notification({ title: `PicoDeck ${update.version} is ready`, body: 'Open PicoDeck and click Update. It only takes a moment.', icon: ICON });
+      n.on('click', showWindow);
+      n.show();
+    }
+  } catch { /* offline: try again later */ }
+}
+
+ipcMain.handle('update:check', async () => {
+  try { return await checkUpdate(); } catch (e) { return { error: e.message }; }
+});
+
+ipcMain.handle('update:install', async () => {
+  if (updating) return { error: 'Already updating' };
+  updating = true;
+  try {
+    if (!update || !update.available) await checkUpdate();
+    if (!update.available) throw new Error('PicoDeck is already up to date');
+    if (!update.canInstall) throw new Error('PicoDeck cannot update itself in this folder. Download it from the website instead.');
+    const files = await updater.download(update, (p) => send('update:progress', p));
+    send('update:progress', 'installing');
+    updater.install(files);
+    setTimeout(() => { quitting = true; app.quit(); }, 600);
+    return { ok: true };
+  } catch (e) {
+    updating = false;
+    return { error: e.message };
+  }
+});
 
 // ---- profiles
 let autoFrom = null;   // profile that was active before a smart switch

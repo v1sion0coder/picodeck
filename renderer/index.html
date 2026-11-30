@@ -31,6 +31,9 @@
         <div class="menu-title">App</div>
         <label class="menu-row check"><span>Keep running in the tray when closed</span><input type="checkbox" id="setTray"><i class="box"></i></label>
         <label class="menu-row check"><span>Start with Windows</span><input type="checkbox" id="setStartup"><i class="box"></i></label>
+        <div class="menu-sep"></div>
+        <div class="menu-title">Updates</div>
+        <div class="menu-row"><span id="updState">PicoDeck</span><button class="btn small" id="updCheck">Check now</button></div>
       </div>
     </div>
     <div class="winbtns">
@@ -63,6 +66,7 @@
   <footer class="statusbar">
     <span id="lastEvent">No key presses yet</span>
     <span class="sb-right" id="version"></span>
+    <button class="update-pill" id="updateBtn" hidden></button>
   </footer>
 
   <div id="ctx" class="menu ctx"></div>

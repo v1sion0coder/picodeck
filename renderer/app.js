@@ -106,6 +106,13 @@ function previewApi() {
     onStatus() {}, onWinState() {}, onActive(cb) { window.__active = cb; },
     onEvent(cb) { window.__press = (key, gesture) => cb({ key, gesture, ok: true, result: 'preview', time: Date.now() }); },
     win: { min() {}, max() {}, close() {} },
+    checkUpdate: async () => ({ current: '1.3.0', version: '1.4.0', title: 'PicoDeck 1.4: Updates in the app', notes: '- Update PicoDeck from inside the app\n- No more downloading from the website', available: true, canInstall: true, size: 160000000 }),
+    installUpdate: () => new Promise((res) => {
+      let p = 0;
+      const t = setInterval(() => { p += 0.1; window.__updProg && window.__updProg(Math.min(1, p)); if (p >= 1) { clearInterval(t); window.__updProg('installing'); res({ ok: true }); } }, 200);
+    }),
+    onUpdate(cb) { setTimeout(async () => cb(await this.checkUpdate()), 800); },
+    onUpdateProgress(cb) { window.__updProg = cb; },
   };
 }
 
@@ -853,6 +860,81 @@ function toast(msg, err) {
   clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2400);
 }
 
+// ------------------------------------------------------------------ updates
+let upd = null;            // newest release info from the main process
+let appVersion = '';
+let updBusy = false;
+
+function showUpdate(u) {
+  if (u && !u.error) upd = u;
+  const pill = $('#updateBtn');
+  pill.hidden = !(upd && upd.available);
+  if (upd && upd.available && !updBusy) pill.textContent = `Update to ${upd.version}`;
+  $('#updState').textContent = !upd ? `Version ${appVersion}`
+    : upd.available ? `Version ${upd.version} is ready` : `Version ${appVersion} · up to date`;
+}
+
+function openUpdate() {
+  if (!upd || !upd.available) return;
+  closeMenus();
+  const modal = $('#modal');
+  const mb = upd.size ? ` · ${Math.round(upd.size / 1048576)} MB` : '';
+  modal.innerHTML = `<div class="dialog" role="dialog" aria-label="Update PicoDeck">
+    <div class="dlg-head">${esc(upd.title)}<button class="tb-btn" data-close title="Close">${icon('x', 14)}</button></div>
+    <div class="dlg-body">
+      <div class="sub">You have ${esc(upd.current)}. The new version is ${esc(upd.version)}${mb}.</div>
+      ${upd.notes ? `<div class="upd-notes">${esc(upd.notes.replace(/\r/g, ''))}</div>` : ''}
+      <div id="updMsg" class="sub" style="margin-top:12px">${upd.canInstall
+        ? 'PicoDeck downloads the update, closes for a moment and opens again by itself. Your keys and profiles stay the same.'
+        : 'PicoDeck cannot update itself in this folder. Download the new version from the website instead.'}</div>
+      <div class="upd-bar" id="updBar" hidden><i></i></div>
+    </div>
+    <div class="dlg-foot"><button class="btn ghost" data-close>Later</button><button class="btn primary" id="updGo" ${upd.canInstall ? '' : 'disabled'}>Update now</button></div>
+  </div>`;
+  modal.classList.add('open');
+  $$('[data-close]', modal).forEach((b) => b.addEventListener('click', () => { if (!updBusy) closeModal(); }));
+  $('#updGo', modal).addEventListener('click', async () => {
+    updBusy = true;
+    $('#updGo', modal).disabled = true;
+    $$('[data-close]', modal).forEach((b) => { b.disabled = true; });
+    $('#updBar', modal).hidden = false;
+    $('#updMsg', modal).textContent = 'Downloading…';
+    const r = await api.installUpdate();
+    if (r && r.error) {
+      updBusy = false;
+      $('#updMsg', modal).textContent = 'Update failed: ' + r.error;
+      $('#updGo', modal).disabled = false;
+      $$('[data-close]', modal).forEach((b) => { b.disabled = false; });
+    }
+  });
+}
+
+function onUpdateProgress(p) {
+  const pill = $('#updateBtn');
+  const msg = $('#updMsg');
+  const bar = $('#updBar i');
+  if (p === 'installing') {
+    pill.textContent = 'Restarting…';
+    if (msg) msg.textContent = 'Installing. PicoDeck will open again in a few seconds.';
+    if (bar) bar.style.width = '100%';
+    return;
+  }
+  const pct = Math.round(p * 100);
+  pill.textContent = `Downloading ${pct}%`;
+  if (msg) msg.textContent = `Downloading… ${pct}%`;
+  if (bar) bar.style.width = pct + '%';
+}
+
+async function manualCheck() {
+  const b = $('#updCheck');
+  b.disabled = true; b.textContent = 'Checking…';
+  const r = await api.checkUpdate();
+  b.disabled = false; b.textContent = 'Check now';
+  if (r.error) { toast('Could not check for updates: ' + r.error, true); return; }
+  showUpdate(r);
+  if (r.available) openUpdate(); else toast(`PicoDeck ${appVersion} is the newest version.`);
+}
+
 function renderAll() { renderTitlebar(); renderKeys(); renderCodes(); renderInspector(); renderLibrary(); }
 
 // ------------------------------------------------------------------ startup
@@ -898,6 +980,8 @@ function bind() {
   $('#setTray').addEventListener('change', (e) => { cfg.settings.closeToTray = e.target.checked; save(false); });
   $('#setStartup').addEventListener('change', (e) => { cfg.settings.startWithWindows = e.target.checked; save(false); });
   $$('#speed button').forEach((b) => b.addEventListener('click', () => { cfg.settings.speed = b.dataset.s; save(false); renderTitlebar(); renderInspector(); }));
+  $('#updateBtn').addEventListener('click', openUpdate);
+  $('#updCheck').addEventListener('click', manualCheck);
 }
 
 async function start() {
@@ -905,8 +989,12 @@ async function start() {
   cfg = init.config;
   cfg.profiles.forEach(migrate);
   status = init.status;
+  appVersion = init.version;
   $('#version').textContent = 'PicoDeck ' + init.version;
   bind();
+  showUpdate(null);
+  api.onUpdate((u) => { const first = !upd || !upd.available; showUpdate(u); if (first && u.available) toast(`PicoDeck ${u.version} is ready. Click Update at the bottom right.`); });
+  api.onUpdateProgress(onUpdateProgress);
   renderAll();
   pushHistory();
   save(false);

@@ -18,6 +18,10 @@ contextBridge.exposeInMainWorld('deck', {
   onEvent: (cb) => ipcRenderer.on('deck:event', (_e, ev) => cb(ev)),
   onActive: (cb) => ipcRenderer.on('deck:active', (_e, a) => cb(a)),
   onWinState: (cb) => ipcRenderer.on('win:state', (_e, s) => cb(s)),
+  checkUpdate: () => ipcRenderer.invoke('update:check'),
+  installUpdate: () => ipcRenderer.invoke('update:install'),
+  onUpdate: (cb) => ipcRenderer.on('update:available', (_e, u) => cb(u)),
+  onUpdateProgress: (cb) => ipcRenderer.on('update:progress', (_e, p) => cb(p)),
   win: {
     min: () => ipcRenderer.send('win:min'),
     max: () => ipcRenderer.send('win:max'),
