@@ -9,6 +9,7 @@ const { PicoLink } = require('./src/pico');
 const { foregroundExe } = require('./src/foreground');
 const { Recognizer, resolve: resolveSequence, startsWith, TIMING } = require('./src/gestures');
 const updater = require('./src/updater');
+const bluetooth = require('./src/bluetooth');
 
 const CONFIG_FILE = path.join(app.getPath('userData'), 'config.json');
 const ICON = path.join(__dirname, 'assets', 'icon.png');
@@ -19,7 +20,7 @@ let tray = null;
 let quitting = false;
 let trayHintShown = false;
 let cfg = config.load(CONFIG_FILE);
-const pico = new PicoLink();
+const pico = new PicoLink(() => cfg.settings.bt);
 
 if (!app.requestSingleInstanceLock()) {
   app.quit();
@@ -308,8 +309,10 @@ function applyStartup() {
 ipcMain.handle('deck:init', () => ({ config: cfg, status: pico.status, version: app.getVersion() }));
 ipcMain.handle('deck:save', (_e, next) => {
   const before = cfg.settings.startWithWindows;
+  const bt = cfg.settings.bt;   // only the Bluetooth set-up below changes this
   if (next && next.activeProfile !== cfg.activeProfile) autoFrom = null;
   cfg = config.normalize(next);
+  cfg.settings.bt = bt;
   config.save(CONFIG_FILE, cfg);
   if (before !== cfg.settings.startWithWindows) applyStartup();
   return true;
@@ -333,6 +336,42 @@ ipcMain.handle('code:cancel', () => {
   return true;
 });
 ipcMain.handle('deck:info', () => ({ rawFirmware }));
+
+// ---- wireless (Bluetooth) set-up, all inside PicoDeck
+let btScanning = null;
+ipcMain.handle('bt:scan', async () => {
+  if (btScanning) return btScanning;
+  btScanning = bluetooth.scan(10, (d) => send('bt:device', d))
+    .then(() => ({ ok: true }))
+    .catch((e) => ({ ok: false, error: e.message }))
+    .finally(() => { btScanning = null; });
+  return btScanning;
+});
+
+ipcMain.handle('bt:pair', async (_e, { address, name, pin }) => {
+  const r = await bluetooth.pair(address, pin);
+  if (!r.ok) return r;
+  // Windows needs a few seconds to create the COM port for a newly paired device.
+  let port = null;
+  for (let i = 0; i < 20 && !port; i++) {
+    port = await bluetooth.findPort(address);
+    if (!port) await new Promise((res) => setTimeout(res, 1000));
+  }
+  if (!port) return { ok: false, error: 'Paired, but Windows made no COM port for it. Is it a Bluetooth serial module (like JDY-30 or HC-05)?' };
+  cfg.settings.bt = { address: bluetooth.clean(address), name: r.name || name || 'PicoDeck' };
+  config.save(CONFIG_FILE, cfg);
+  pico.kick();
+  return { ok: true, port, bt: cfg.settings.bt };
+});
+
+ipcMain.handle('bt:forget', async () => {
+  const bt = cfg.settings.bt;
+  cfg.settings.bt = null;
+  config.save(CONFIG_FILE, cfg);
+  pico.dropBluetooth();
+  if (bt) await bluetooth.unpair(bt.address);
+  return { ok: true };
+});
 ipcMain.handle('dialog:pickFile', async () => {
   const r = await dialog.showOpenDialog(win, {
     title: 'Choose an app or file',

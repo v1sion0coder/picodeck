@@ -53,6 +53,8 @@ function normalize(cfg) {
   cfg.buttons = [1, 3, 8].includes(+cfg.buttons) ? +cfg.buttons : 3;
   cfg.settings = Object.assign({}, base.settings, cfg.settings || {});
   if (!['fast', 'normal', 'relaxed'].includes(cfg.settings.speed)) cfg.settings.speed = 'normal';
+  const bt = cfg.settings.bt;
+  cfg.settings.bt = bt && /^[0-9A-F]{12}$/.test(String(bt.address)) ? { address: String(bt.address), name: String(bt.name || 'PicoDeck') } : null;
   for (const p of cfg.profiles) {
     p.id = p.id || 'p' + Math.random().toString(36).slice(2, 8);
     p.name = p.name || 'Profile';

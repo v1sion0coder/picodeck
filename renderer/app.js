@@ -113,6 +113,14 @@ function previewApi() {
     }),
     onUpdate(cb) { setTimeout(async () => cb(await this.checkUpdate()), 800); },
     onUpdateProgress(cb) { window.__updProg = cb; },
+    btScan: () => new Promise((res) => {
+      const devs = [{ address: 'A22A09070DF0', name: 'PicoDeck', paired: false, present: true }, { address: '784405D71A02', name: 'JBL GO', paired: true, present: false }, { address: 'B894E795EC0E', name: 'POCO X3 Pro', paired: true, present: true }];
+      devs.forEach((d, i) => setTimeout(() => window.__btDev && window.__btDev(d), 300 * (i + 1)));
+      setTimeout(() => res({ ok: true }), 1500);
+    }),
+    btPair: (d) => new Promise((res) => setTimeout(() => res({ ok: true, port: 'COM15', bt: { address: d.address, name: d.name } }), 1200)),
+    btForget: async () => ({ ok: true }),
+    onBtDevice(cb) { window.__btDev = cb; },
   };
 }
 
@@ -213,7 +221,7 @@ function restore(step) {
 function renderTitlebar() {
   $('#profileName').textContent = profile().name;
   $('#status').classList.toggle('on', status.connected);
-  $('#statusText').textContent = status.connected ? status.text.replace('Connected · ', 'Connected (') + ')' : (status.text || 'Not connected');
+  $('#statusText').textContent = status.connected ? status.text.replace(/^Connected · (USB|Bluetooth) \((COM\d+)\)$/, 'Connected · $1 · $2') : (status.text || 'Not connected');
   $$('#btnCount button').forEach((b) => b.classList.toggle('on', +b.dataset.n === cfg.buttons));
   $('#setTray').checked = !!cfg.settings.closeToTray;
   $('#setStartup').checked = !!cfg.settings.startWithWindows;
@@ -860,6 +868,110 @@ function toast(msg, err) {
   clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2400);
 }
 
+// ------------------------------------------------------------------ wireless (Bluetooth)
+const BT_LIKELY = /picodeck|jdy|^hc-?\d|^bt\d|spp|^hm-?\d|linvor/i;
+
+function renderWireless() {
+  const bt = cfg.settings.bt;
+  const st = $('#btState');
+  if (!st) return;
+  st.textContent = bt ? `Bluetooth: ${bt.name}` : 'Bluetooth not set up';
+  $('#btSetup').textContent = bt ? 'Change' : 'Set up';
+  $('#btHint').textContent = !bt ? 'Use PicoDeck without a cable. You need a Bluetooth module on the Pico.'
+    : status.via === 'bt' && status.connected ? 'Connected without a cable.'
+    : status.via === 'usb' ? 'Using the USB cable now. Unplug it to switch to Bluetooth.'
+    : 'Turn on your PicoDeck and it connects by itself.';
+}
+
+function openBluetooth() {
+  closeMenus();
+  const modal = $('#modal');
+  const found = new Map();
+  let showAll = false;
+  let scanning = false;
+  let busy = null;          // address being paired
+  let msg = '';
+  const draw = () => {
+    const list = [...found.values()]
+      .filter((d) => showAll || BT_LIKELY.test(d.name || '') || (cfg.settings.bt && d.address === cfg.settings.bt.address))
+      .sort((a, b) => (BT_LIKELY.test(b.name) - BT_LIKELY.test(a.name)) || (b.present - a.present) || String(a.name).localeCompare(String(b.name)));
+    const cur = cfg.settings.bt;
+    modal.innerHTML = `<div class="dialog" role="dialog" aria-label="Wireless PicoDeck">
+      <div class="dlg-head">Wireless PicoDeck<button class="tb-btn" data-close title="Close">${icon('x', 14)}</button></div>
+      <div class="dlg-body">
+        <ol class="bt-steps">
+          <li>Power your PicoDeck: a power bank or the USB cable.</li>
+          <li>The light on its Bluetooth module blinks. That means it is ready.</li>
+          <li>Pick it below. PicoDeck pairs it and connects by itself.</li>
+        </ol>
+        <div class="bt-list">${list.length ? list.map((d) => {
+          const mine = cur && cur.address === d.address;
+          const tag = mine ? '<span class="bt-tag good">In use</span>' : d.paired ? '<span class="bt-tag">Paired</span>' : '';
+          const label = busy === d.address ? 'Pairing…' : mine ? 'Connected' : 'Use this';
+          return `<div class="bt-row ${BT_LIKELY.test(d.name || '') ? 'likely' : ''}">
+            <div class="bt-name"><b>${esc(d.name || 'Unnamed device')}</b><span>${d.address.match(/../g).join(':')}${d.present ? '' : ' · not in range'}</span></div>
+            ${tag}<button class="btn small ${mine ? '' : 'primary'}" data-use="${d.address}" ${busy || mine ? 'disabled' : ''}>${label}</button></div>`;
+        }).join('') : `<div class="bt-empty">${scanning ? 'Searching for Bluetooth devices…' : 'Nothing found. Check that the module is blinking, then search again.'}</div>`}</div>
+        <div class="bt-foot">
+          <label><input type="checkbox" id="btAll" ${showAll ? 'checked' : ''}>Show all devices</label>
+          <span class="spacer"></span>
+          <label>PIN <input class="field" id="btPin" value="1234" maxlength="8"></label>
+        </div>
+        ${msg ? `<div class="sub" style="margin-top:10px">${msg}</div>` : ''}
+      </div>
+      <div class="dlg-foot">
+        ${cur ? '<button class="btn ghost" id="btForget">Forget wireless deck</button><span class="spacer"></span>' : ''}
+        <button class="btn" id="btRescan" ${scanning ? 'disabled' : ''}>${scanning ? 'Searching…' : 'Search again'}</button>
+        <button class="btn primary" data-close>Done</button>
+      </div>
+    </div>`;
+    const pin = $('#btPin', modal);
+    pin.value = modal.dataset.pin || '1234';
+    pin.addEventListener('input', () => { modal.dataset.pin = pin.value; });
+    $$('[data-close]', modal).forEach((b) => b.addEventListener('click', () => { if (!busy) closeModal(); }));
+    $('#btAll', modal).addEventListener('change', (e) => { showAll = e.target.checked; draw(); });
+    $('#btRescan', modal).addEventListener('click', search);
+    const forget = $('#btForget', modal);
+    if (forget) forget.addEventListener('click', async () => {
+      await api.btForget();
+      cfg.settings.bt = null;
+      msg = 'Wireless deck forgotten.';
+      renderWireless(); draw();
+    });
+    $$('[data-use]', modal).forEach((b) => b.addEventListener('click', async () => {
+      const d = found.get(b.dataset.use);
+      busy = d.address; msg = 'Pairing… this can take up to 20 seconds.'; draw();
+      const r = await api.btPair({ address: d.address, name: d.name, pin: modal.dataset.pin || '1234' });
+      busy = null;
+      if (r.ok) {
+        cfg.settings.bt = r.bt;
+        d.paired = true;
+        msg = `Paired with ${esc(r.bt.name)} on ${esc(r.port)}. PicoDeck now connects to it whenever the USB cable is not plugged in.`;
+        toast('Wireless PicoDeck is set up');
+      } else {
+        msg = `Could not pair: ${esc(r.error)}`;
+      }
+      renderWireless(); draw();
+    }));
+  };
+  async function search() {
+    if (scanning) return;
+    scanning = true; draw();
+    const r = await api.btScan();
+    scanning = false;
+    if (r && r.ok === false) msg = 'Bluetooth search failed: ' + esc(r.error);
+    if (modal.classList.contains('open')) draw();
+  }
+  onBtDevice = (d) => {
+    const old = found.get(d.address);
+    found.set(d.address, Object.assign({}, old, d, { name: d.name || (old && old.name) || '', present: d.present || (old && old.present) }));
+    if (modal.classList.contains('open') && !busy) draw();
+  };
+  modal.classList.add('open');
+  search();
+}
+let onBtDevice = null;   // the open Bluetooth window's handler for found devices
+
 // ------------------------------------------------------------------ updates
 let upd = null;            // newest release info from the main process
 let appVersion = '';
@@ -982,6 +1094,7 @@ function bind() {
   $$('#speed button').forEach((b) => b.addEventListener('click', () => { cfg.settings.speed = b.dataset.s; save(false); renderTitlebar(); renderInspector(); }));
   $('#updateBtn').addEventListener('click', openUpdate);
   $('#updCheck').addEventListener('click', manualCheck);
+  $('#btSetup').addEventListener('click', openBluetooth);
 }
 
 async function start() {
@@ -995,10 +1108,12 @@ async function start() {
   showUpdate(null);
   api.onUpdate((u) => { const first = !upd || !upd.available; showUpdate(u); if (first && u.available) toast(`PicoDeck ${u.version} is ready. Click Update at the bottom right.`); });
   api.onUpdateProgress(onUpdateProgress);
+  api.onBtDevice((d) => { if (onBtDevice) onBtDevice(d); });
+  renderWireless();
   renderAll();
   pushHistory();
   save(false);
-  api.onStatus((s) => { status = s; renderTitlebar(); });
+  api.onStatus((s) => { status = s; renderTitlebar(); renderWireless(); });
   api.onActive(({ id, reason }) => {
     if (!cfg.profiles.find((p) => p.id === id)) return;
     cfg.activeProfile = id; sel = null; selCode = null;

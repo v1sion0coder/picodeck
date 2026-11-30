@@ -1,7 +1,7 @@
 {
   "name": "picodeck",
   "productName": "PicoDeck",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "PicoDeck - a DIY stream deck for the Raspberry Pi Pico",
   "main": "main.js",
   "private": true,

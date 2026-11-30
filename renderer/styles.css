@@ -306,6 +306,20 @@ input[type=number].field { padding-right: 4px; }
 .update-pill[hidden] { display: none; }
 .btn.small { height: 24px; padding: 0 10px; font-size: 12px; }
 .upd-notes { margin: 10px 0 0; padding: 10px 12px; max-height: 200px; overflow: auto; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; color: var(--text-2); font-size: 12.5px; white-space: pre-wrap; line-height: 1.5; }
+.bt-steps { margin: 0 0 12px; padding-left: 18px; color: var(--text-2); font-size: 12.5px; line-height: 1.7; }
+.bt-list { border: 1px solid var(--border); border-radius: 6px; background: var(--surface); max-height: 260px; overflow: auto; }
+.bt-row { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-bottom: 1px solid var(--border); }
+.bt-row:last-child { border-bottom: 0; }
+.bt-row .bt-name { flex: 1; min-width: 0; }
+.bt-row .bt-name b { display: block; font-weight: 600; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bt-row .bt-name span { color: var(--text-3); font-size: 11.5px; }
+.bt-row.likely { background: rgba(80, 140, 255, .07); }
+.bt-tag { font-size: 11px; padding: 1px 7px; border-radius: 9px; background: var(--surface-3); color: var(--text-2); }
+.bt-tag.good { background: rgba(80, 200, 140, .16); color: #7fe0ac; }
+.bt-empty { padding: 18px 12px; color: var(--text-3); font-size: 12.5px; text-align: center; }
+.bt-foot { display: flex; align-items: center; gap: 10px; margin-top: 10px; font-size: 12px; color: var(--text-3); }
+.bt-foot .field { width: 70px; height: 26px; }
+.bt-foot label { display: flex; align-items: center; gap: 6px; }
 .upd-bar { height: 6px; margin-top: 14px; background: var(--surface); border-radius: 3px; overflow: hidden; }
 .upd-bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .15s; }
 .toast {

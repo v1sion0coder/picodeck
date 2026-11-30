@@ -1,6 +1,9 @@
 // Builds dist/PicoDeck-win32-x64/PicoDeck.exe
 const pkg = require('@electron/packager');
 const packager = pkg.packager || pkg.default || pkg;
+const { compileHelper } = require('./native/compile');
+
+compileHelper();   // bin/btpair.exe, the Bluetooth set-up helper
 
 packager({
   dir: __dirname,
@@ -11,8 +14,8 @@ packager({
   out: 'dist',
   overwrite: true,
   icon: 'assets/icon.ico',
-  asar: { unpack: '**/*.node' },
-  ignore: [/^\/dist($|\/)/, /^\/tools($|\/)/, /^\/build\.js$/, /^\/\.claude($|\/)/],
+  asar: { unpack: '**/{*.node,*.exe}' },
+  ignore: [/^\/dist($|\/)/, /^\/tools($|\/)/, /^\/native($|\/)/, /^\/build\.js$/, /^\/\.claude($|\/)/],
   appCopyright: 'PicoDeck',
   win32metadata: { CompanyName: 'PicoDeck', FileDescription: 'PicoDeck', ProductName: 'PicoDeck' },
 }).then((paths) => console.log('Built:', paths.join(', ')))
