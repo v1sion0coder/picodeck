@@ -8,11 +8,11 @@ const keys = require('./keys');
 
 const MIC_HELPER = path.join(__dirname, '..', 'bin', 'micmute.exe').replace('app.asar', 'app.asar.unpacked');
 
-// Mutes the Windows microphone (every app hears silence). cmd: toggle | mute | unmute | get
-function mic(cmd) {
+// Mutes the Windows microphone (every app hears silence). cmd: toggle | mute | unmute | get | volume N
+function mic(cmd, ...args) {
   return new Promise((resolve, reject) => {
     // generous timeout: Windows Defender scans a new helper the first time it runs
-    execFile(MIC_HELPER, [cmd], { windowsHide: true, timeout: 30000 }, (err, out) => {
+    execFile(MIC_HELPER, [cmd, ...args], { windowsHide: true, timeout: 30000 }, (err, out) => {
       try {
         const r = JSON.parse(String(out).trim().split(/\r?\n/).pop());
         if (r.ok) return resolve(r);
@@ -56,6 +56,23 @@ async function run(action, ctx = {}) {
       const r = await mic(['mute', 'unmute'].includes(value) ? value : 'toggle');
       if (ctx.onMic) ctx.onMic(r.muted);
       return r.muted ? 'Microphone muted' : 'Microphone on';
+    }
+    case 'volume': {
+      const n = Math.max(0, Math.min(100, parseInt(value, 10)));
+      if (!Number.isFinite(n)) throw new Error('Pick a volume from 0 to 100');
+      const r = await mic('volume', String(n));
+      return `Volume ${r.volume} %`;
+    }
+    case 'sound': {
+      if (!value) throw new Error('No sound file set');
+      if (!fs.existsSync(value)) throw new Error('Sound file not found: ' + value);
+      if (!ctx.playSound) throw new Error('Sounds not available');
+      ctx.playSound(value);
+      return `Playing ${path.basename(value)}`;
+    }
+    case 'obs': {
+      if (!ctx.obs) throw new Error('OBS control not available');
+      return await ctx.obs.run(value);
     }
     case 'folder': {
       if (!value) throw new Error('No folder set');

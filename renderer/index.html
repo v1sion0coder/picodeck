@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:; media-src 'self' file: data:">
 <title>PicoDeck</title>
 <link rel="stylesheet" href="styles.css">
 </head>
@@ -30,6 +30,15 @@
         <div class="menu-row"><span>Button lights</span>
           <div class="led-bright"><input type="range" id="ledBright" min="5" max="100" step="5"><span id="ledBrightVal"></span></div>
         </div>
+        <div class="menu-sep"></div>
+        <div class="menu-row"><span>Sound volume</span>
+          <div class="led-bright"><input type="range" id="sndVol" min="0" max="100" step="5"><span id="sndVolVal"></span></div>
+        </div>
+        <div class="menu-sep"></div>
+        <div class="menu-title">OBS Studio</div>
+        <div class="menu-row obs-row"><input class="field" id="obsHost" placeholder="127.0.0.1" spellcheck="false"><input class="field" id="obsPort" placeholder="4455" style="width:70px"></div>
+        <div class="menu-row obs-row"><input class="field" id="obsPass" type="password" placeholder="WebSocket password" spellcheck="false"><button class="btn small" id="obsTest">Test</button></div>
+        <div class="menu-hint">In OBS: Tools &gt; WebSocket Server Settings &gt; Enable. Copy the password from Show Connect Info.</div>
         <div class="menu-sep"></div>
         <div class="menu-title">Wireless</div>
         <div class="menu-row"><span id="btState">Bluetooth not set up</span><button class="btn small" id="btSetup">Set up</button></div>

@@ -56,6 +56,10 @@ function normalize(cfg) {
   cfg.settings = Object.assign({}, base.settings, cfg.settings || {});
   if (!['fast', 'normal', 'relaxed'].includes(cfg.settings.speed)) cfg.settings.speed = 'normal';
   cfg.settings.welcomed = !!cfg.settings.welcomed;
+  const o = cfg.settings.obs || {};
+  cfg.settings.obs = { host: String(o.host || '127.0.0.1').trim() || '127.0.0.1', port: parseInt(o.port, 10) || 4455, password: String(o.password || '') };
+  const sv = parseInt(cfg.settings.soundVolume, 10);
+  cfg.settings.soundVolume = Number.isFinite(sv) ? Math.max(0, Math.min(100, sv)) : 80;
   const lb = parseInt(cfg.settings.ledBrightness, 10);
   cfg.settings.ledBrightness = Number.isFinite(lb) ? Math.max(5, Math.min(100, lb)) : 60;
   const bt = cfg.settings.bt;

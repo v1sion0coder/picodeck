@@ -10,6 +10,8 @@ const { foregroundExe } = require('./src/foreground');
 const { Recognizer, resolve: resolveSequence, startsWith, TIMING } = require('./src/gestures');
 const updater = require('./src/updater');
 const bluetooth = require('./src/bluetooth');
+const { ObsLink } = require('./src/obs');
+const { pathToFileURL } = require('url');
 
 const CONFIG_FILE = path.join(app.getPath('userData'), 'config.json');
 const ICON = path.join(__dirname, 'assets', 'icon.png');
@@ -36,6 +38,7 @@ function init() {
   pico.on('status', (s) => {
     if (!s.connected) { recognizer.reset(); for (const k of Object.keys(pressed)) pressed[k] = false; }
     send('deck:status', s);
+    updateTray();
     if (s.connected) setTimeout(() => updateLeds(true), 300);   // fresh connection: send every light again
   });
   pico.on('button', onButton);
@@ -46,6 +49,15 @@ function init() {
   setInterval(autoCheckUpdate, 6 * 60 * 60 * 1000);
 }
 
+// ---- OBS (direct control over its WebSocket server) and sounds
+const obs = new ObsLink(() => cfg.settings.obs);
+function playSound(file) {
+  send('sound:play', { url: pathToFileURL(file).href, volume: (cfg.settings.soundVolume || 80) / 100 });
+}
+ipcMain.handle('obs:lists', async () => {
+  try { obs.close(); return { ok: true, ...(await obs.lists()) }; } catch (e) { return { ok: false, error: e.message }; }
+});
+
 // ---- microphone mute state (for the Mute Microphone action and glowing keys)
 let mic = { muted: false, name: '' };
 let micWatch = null;
@@ -54,6 +66,7 @@ function onMic(muted) {
   mic = { ...mic, muted };
   send('mic:state', mic);
   updateLeds();
+  updateTray();
 }
 function startMicWatch() {
   if (micWatch || quitting) return;
@@ -66,7 +79,7 @@ function startMicWatch() {
     let i;
     while ((i = buf.indexOf('\n')) >= 0) {
       const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
-      try { const r = JSON.parse(line); if (r.ok) { mic = { muted: r.muted, name: r.name }; send('mic:state', mic); updateLeds(); } } catch { /* ignore */ }
+      try { const r = JSON.parse(line); if (r.ok) { mic = { muted: r.muted, name: r.name }; send('mic:state', mic); updateLeds(); updateTray(); } } catch { /* ignore */ }
     }
   });
   micWatch.on('error', () => {});
@@ -130,6 +143,7 @@ function setActive(id, reason) {
   cfg.activeProfile = id;
   config.save(CONFIG_FILE, cfg);
   send('deck:active', { id, reason });
+  updateTray();
   updateLeds();
 }
 
@@ -198,13 +212,27 @@ function createWindow() {
 
 function createTray() {
   tray = new Tray(nativeImage.createFromPath(ICON).resize({ width: 16, height: 16 }));
-  tray.setToolTip('PicoDeck');
+  tray.on('click', showWindow);
+  updateTray();
+}
+
+// Tray menu: status, quick profile switch and the microphone, without opening the window.
+function updateTray() {
+  if (!tray || tray.isDestroyed()) return;
+  const st = pico.status;
+  tray.setToolTip(`PicoDeck · ${st.connected ? st.text.replace('Connected · ', '') : 'not connected'}${mic.muted ? ' · mic muted' : ''}`);
   tray.setContextMenu(Menu.buildFromTemplate([
+    { label: st.connected ? st.text : st.text || 'Not connected', enabled: false },
+    { type: 'separator' },
     { label: 'Open PicoDeck', click: showWindow },
+    {
+      label: 'Profile',
+      submenu: cfg.profiles.map((p) => ({ label: p.name, type: 'radio', checked: p.id === cfg.activeProfile, click: () => { autoFrom = null; setActive(p.id, `Profile: ${p.name}`); } })),
+    },
+    { label: 'Microphone muted', type: 'checkbox', checked: mic.muted, click: () => actions.mic('toggle').then((r) => onMic(r.muted)).catch(() => {}) },
     { type: 'separator' },
     { label: 'Quit', click: () => { quitting = true; app.quit(); } },
   ]));
-  tray.on('click', showWindow);
 }
 
 function showWindow() {
@@ -349,7 +377,7 @@ async function onSequence(seq) {
 
 async function runAction(action) {
   try {
-    return { ok: true, result: await actions.run(action, { switchProfile, onMic }) };
+    return { ok: true, result: await actions.run(action, { switchProfile, onMic, obs, playSound }) };
   } catch (e) {
     return { ok: false, result: e.message };
   }
@@ -374,17 +402,20 @@ ipcMain.handle('deck:init', () => ({ config: cfg, status: pico.status, version: 
 ipcMain.handle('deck:save', (_e, next) => {
   const before = cfg.settings.startWithWindows;
   const bt = cfg.settings.bt;   // only the Bluetooth set-up below changes this
+  const obsBefore = JSON.stringify(cfg.settings.obs);
   if (next && next.activeProfile !== cfg.activeProfile) autoFrom = null;
   cfg = config.normalize(next);
   cfg.settings.bt = bt;
   config.save(CONFIG_FILE, cfg);
+  if (JSON.stringify(cfg.settings.obs) !== obsBefore) obs.close();   // reconnect with the new OBS settings
   updateLeds();
+  updateTray();
   if (before !== cfg.settings.startWithWindows) applyStartup();
   return true;
 });
 ipcMain.handle('deck:test', async (_e, action) => {
   try {
-    return { ok: true, result: await actions.run(action, { switchProfile, onMic }) };
+    return { ok: true, result: await actions.run(action, { switchProfile, onMic, obs, playSound }) };
   } catch (e) {
     return { ok: false, result: e.message };
   }
@@ -442,6 +473,13 @@ ipcMain.handle('dialog:pickFile', async () => {
     title: 'Choose an app or file',
     properties: ['openFile'],
     filters: [{ name: 'Programs', extensions: ['exe', 'lnk', 'bat', 'cmd'] }, { name: 'All files', extensions: ['*'] }],
+  });
+  return r.canceled ? '' : r.filePaths[0];
+});
+ipcMain.handle('dialog:pickSound', async () => {
+  const r = await dialog.showOpenDialog(win, {
+    title: 'Choose a sound', properties: ['openFile'],
+    filters: [{ name: 'Sounds', extensions: ['mp3', 'wav', 'ogg', 'm4a', 'aac', 'flac', 'webm'] }],
   });
   return r.canceled ? '' : r.filePaths[0];
 });

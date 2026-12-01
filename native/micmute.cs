@@ -114,6 +114,24 @@ class MicMute
                     Thread.Sleep(250);
                 }
             }
+            if (cmd == "volume")   // speakers: micmute.exe volume 30  (0..100)
+            {
+                IMMDevice spk;
+                var en = (IMMDeviceEnumerator)new MMDeviceEnumerator();
+                Marshal.ThrowExceptionForHR(en.GetDefaultAudioEndpoint(0, 0, out spk));
+                var v = Volume(spk);
+                Guid ctx = Guid.Empty;
+                float level;
+                if (args.Length < 2) { v.GetMasterVolumeLevelScalar(out level); }   // no number: just read it
+                else
+                {
+                    level = Math.Max(0, Math.Min(100, float.Parse(args[1], System.Globalization.CultureInfo.InvariantCulture))) / 100f;
+                    Marshal.ThrowExceptionForHR(v.SetMasterVolumeLevelScalar(level, ref ctx));
+                    if (level > 0) v.SetMute(false, ref ctx);
+                }
+                Console.WriteLine("{\"ok\":true,\"volume\":" + Math.Round(level * 100) + ",\"name\":" + Json(Name(spk)) + "}");
+                return 0;
+            }
             if (cmd == "toggle" || cmd == "mute" || cmd == "unmute")
             {
                 var vol = Volume(Mic());

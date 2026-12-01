@@ -7,11 +7,16 @@ const PINS = ['Pin 20 (GP15)', 'Pin 17 (GP13)', 'Pin 16 (GP12)', 'Pin 15 (GP11)'
   'Pin 14 (GP10)', 'Pin 12 (GP9)', 'Pin 11 (GP8)', 'Pin 10 (GP7)'];
 const GESTURES = [{ id: 'TAP', name: 'Tap' }, { id: 'DOUBLE', name: 'Double tap' }, { id: 'HOLD', name: 'Hold' }];
 const COLORS = ['gray', 'black', 'red', 'orange', 'yellow', 'green', 'teal', 'blue', 'indigo', 'purple', 'pink'];
-const TYPES = [['hotkey', 'Hotkey'], ['media', 'Media key'], ['mic', 'Mute microphone'], ['website', 'Open website'], ['app', 'Open app or file'],
+const TYPES = [['hotkey', 'Hotkey'], ['media', 'Media key'], ['mic', 'Mute microphone'], ['volume', 'Set volume'], ['sound', 'Play sound'],
+  ['obs', 'OBS Studio'], ['website', 'Open website'], ['app', 'Open app or file'],
   ['folder', 'Open folder'], ['text', 'Type text'], ['profile', 'Switch profile'], ['multi', 'Multi action']];
-const STEP_TYPES = [['hotkey', 'Hotkey'], ['media', 'Media key'], ['mic', 'Mute microphone'], ['website', 'Open website'], ['app', 'Open app or file'],
+const STEP_TYPES = [['hotkey', 'Hotkey'], ['media', 'Media key'], ['mic', 'Mute microphone'], ['volume', 'Set volume'], ['sound', 'Play sound'],
+  ['obs', 'OBS Studio'], ['website', 'Open website'], ['app', 'Open app or file'],
   ['folder', 'Open folder'], ['text', 'Type text'], ['delay', 'Wait']];
-const TYPE_ICONS = { hotkey: 'keyboard', media: 'music', mic: 'mic-off', website: 'globe', app: 'app', folder: 'folder', text: 'text', profile: 'layers', multi: 'list', delay: 'timer' };
+const TYPE_ICONS = { hotkey: 'keyboard', media: 'music', mic: 'mic-off', volume: 'volume-up', sound: 'music', obs: 'broadcast', website: 'globe', app: 'app', folder: 'folder', text: 'text', profile: 'layers', multi: 'list', delay: 'timer' };
+const OBS_KINDS = [['stream', 'Start / stop streaming'], ['record', 'Start / stop recording'], ['pause', 'Pause / resume recording'],
+  ['replay', 'Save replay'], ['scene', 'Switch to scene…'], ['mute', 'Mute / unmute source…']];
+const OBS_TIP = 'Works directly with OBS, no hotkeys needed. In OBS open Tools > WebSocket Server Settings, tick Enable, and type the password into PicoDeck Settings > OBS.';
 const LIGHT_MODES = [
   ['off', 'Off', 'No light'],
   ['press', 'Press', 'glows while you hold the button'],
@@ -39,16 +44,20 @@ const CATALOG = [
   { cat: 'PicoDeck', icon: 'list', color: 'orange', name: 'Multi Action', a: { type: 'multi', value: '' }, tip: 'Runs each step from top to bottom. Add a wait between steps if an app needs time to react.' },
   { cat: 'Discord', icon: 'mic-off', color: 'indigo', name: 'Toggle Mute', a: { type: 'hotkey', value: 'ctrl+shift+m' }, tip: 'In Discord, open Settings > Keybinds, add Toggle Mute and press Ctrl+Shift+M so it works while you are in a game.' },
   { cat: 'Discord', icon: 'headphones-off', color: 'indigo', name: 'Toggle Deafen', a: { type: 'hotkey', value: 'ctrl+shift+d' }, tip: 'In Discord, open Settings > Keybinds, add Toggle Deafen and press Ctrl+Shift+D.' },
-  { cat: 'OBS Studio', icon: 'record', color: 'black', name: 'Start/Stop Recording', a: { type: 'hotkey', value: 'f13' }, tip: 'In OBS, open Settings > Hotkeys, click Start Recording and press this key on your PicoDeck.' },
-  { cat: 'OBS Studio', icon: 'broadcast', color: 'black', name: 'Start/Stop Streaming', a: { type: 'hotkey', value: 'f14' }, tip: 'In OBS, open Settings > Hotkeys, click Start Streaming and press this key on your PicoDeck.' },
-  { cat: 'OBS Studio', icon: 'scene', color: 'black', name: 'Switch Scene', a: { type: 'hotkey', value: 'f15' }, tip: 'In OBS, open Settings > Hotkeys, find the scene and press this key on your PicoDeck.' },
-  { cat: 'OBS Studio', icon: 'pause', color: 'black', name: 'Pause Recording', a: { type: 'hotkey', value: 'f16' }, tip: 'In OBS, open Settings > Hotkeys, click Pause Recording and press this key on your PicoDeck.' },
+  { cat: 'OBS Studio', icon: 'broadcast', color: 'black', name: 'Start/Stop Streaming', a: { type: 'obs', value: 'stream' }, tip: OBS_TIP },
+  { cat: 'OBS Studio', icon: 'record', color: 'black', name: 'Start/Stop Recording', a: { type: 'obs', value: 'record' }, tip: OBS_TIP },
+  { cat: 'OBS Studio', icon: 'pause', color: 'black', name: 'Pause Recording', a: { type: 'obs', value: 'pause' }, tip: OBS_TIP },
+  { cat: 'OBS Studio', icon: 'scene', color: 'black', name: 'Switch Scene', a: { type: 'obs', value: 'scene:' }, tip: OBS_TIP },
+  { cat: 'OBS Studio', icon: 'mic-off', color: 'black', name: 'Mute OBS Source', a: { type: 'obs', value: 'mute:' }, tip: OBS_TIP },
+  { cat: 'OBS Studio', icon: 'video', color: 'black', name: 'Save Replay', a: { type: 'obs', value: 'replay' }, tip: 'Saves the last seconds of gameplay. Turn on the Replay Buffer in OBS first. ' + OBS_TIP },
   { cat: 'Media', icon: 'play-pause', color: 'green', name: 'Play / Pause', a: { type: 'media', value: 'play_pause' } },
   { cat: 'Media', icon: 'next', color: 'green', name: 'Next Track', a: { type: 'media', value: 'next' } },
   { cat: 'Media', icon: 'previous', color: 'green', name: 'Previous Track', a: { type: 'media', value: 'previous' } },
   { cat: 'Media', icon: 'volume-up', color: 'blue', name: 'Volume Up', a: { type: 'media', value: 'volume_up' } },
   { cat: 'Media', icon: 'volume-down', color: 'blue', name: 'Volume Down', a: { type: 'media', value: 'volume_down' } },
   { cat: 'Media', icon: 'volume-mute', color: 'blue', name: 'Mute Sound', a: { type: 'media', value: 'mute' } },
+  { cat: 'Media', icon: 'volume-down', color: 'blue', name: 'Set Volume', a: { type: 'volume', value: '30' }, tip: 'Sets your speakers to exactly this volume. Great on a hold: one press for "quiet mode".' },
+  { cat: 'Media', icon: 'music', color: 'pink', name: 'Play Sound', a: { type: 'sound', value: '' }, tip: 'A soundboard key: click Browse and pick a sound file (mp3, wav, ogg). Pressing again while it plays starts it over.' },
   { cat: 'System', icon: 'mic-off', color: 'red', name: 'Mute Microphone', a: { type: 'mic', value: 'toggle' }, tip: 'Mutes your microphone in Windows itself, so it is muted in every app at once: Discord, OBS, games and calls. The key glows red in PicoDeck while the mic is muted.' },
   { cat: 'System', icon: 'crop', color: 'teal', name: 'Screenshot', a: { type: 'hotkey', value: 'win+shift+s' } },
   { cat: 'System', icon: 'lock', color: 'gray', name: 'Lock PC', a: { type: 'hotkey', value: 'win+l' } },
@@ -82,7 +91,7 @@ function previewApi() {
   const k = (label, icon, color, t, d, h) => ({ label, icon, color, auto: true, actions: { TAP: t, DOUBLE: d, HOLD: h } });
   const a = (type, value, name, icon) => ({ type, value, name, icon });
   const cfg = {
-    version: 2, buttons: 3, activeProfile: 'p1', settings: { closeToTray: true, startWithWindows: false },
+    version: 2, buttons: 3, activeProfile: 'p1', settings: { closeToTray: true, startWithWindows: false, welcomed: !/welcome/.test(location.search), ledBrightness: 60, soundVolume: 80, obs: { host: '127.0.0.1', port: 4455, password: '' } },
     profiles: [
       { id: 'p1', name: 'Streaming', apps: ['obs64.exe'], codes: [
         { id: 'c1', name: 'Go live', pattern: ['1.', '1.', '3-'], action: a('hotkey', 'f14', 'Start/Stop Streaming', 'broadcast') },
@@ -97,7 +106,7 @@ function previewApi() {
     ],
   };
   return {
-    init: async () => ({ config: cfg, status: { connected: true, text: 'Connected · COM14' }, version: '1.2.0' }),
+    init: async () => ({ config: cfg, status: { connected: true, text: 'Connected · USB (COM14)', via: 'usb' }, version: '1.8.0' }),
     save: async () => true,
     test: async (act) => ({ ok: true, result: describe(act) }),
     pickFile: async () => 'C:\\Program Files\\obs-studio\\bin\\64bit\\obs64.exe',
@@ -122,7 +131,7 @@ function previewApi() {
       let p = 0;
       const t = setInterval(() => { p += 0.1; window.__updProg && window.__updProg(Math.min(1, p)); if (p >= 1) { clearInterval(t); window.__updProg('installing'); res({ ok: true }); } }, 200);
     }),
-    onUpdate(cb) { setTimeout(async () => cb(await this.checkUpdate()), 800); },
+    onUpdate(cb) { if (/update/.test(location.search)) setTimeout(async () => cb(await this.checkUpdate()), 800); },
     onUpdateProgress(cb) { window.__updProg = cb; },
     btScan: () => new Promise((res) => {
       const devs = [{ address: 'A22A09070DF0', name: 'PicoDeck', paired: false, present: true }, { address: '784405D71A02', name: 'JBL GO', paired: true, present: false }, { address: 'B894E795EC0E', name: 'POCO X3 Pro', paired: true, present: true }];
@@ -138,6 +147,9 @@ function previewApi() {
     onMic(cb) { window.__mic = cb; },
     ledState: async () => ({}),
     onLeds(cb) { window.__leds = cb; },
+    pickSound: async () => 'C:\\Users\\you\\Music\\airhorn.mp3',
+    obsLists: async () => ({ ok: true, scenes: ['Starting soon', 'Gaming', 'Just chatting'], inputs: ['Mic/Aux', 'Desktop Audio'] }),
+    onSound() {},
   };
 }
 
@@ -177,6 +189,13 @@ function describe(act) {
   if (act.type === 'profile') return act.value === '__next__' || !act.value ? 'Next profile' : 'Profile: ' + profileName(act.value);
   if (act.type === 'multi') { const n = (act.steps || []).length; return `${n} step${n === 1 ? '' : 's'}`; }
   if (act.type === 'delay') return `Wait ${act.value || 0} ms`;
+  if (act.type === 'volume') return `Volume ${act.value || 0} %`;
+  if (act.type === 'sound') return act.value ? 'Sound: ' + act.value.split(/[\\/]/).pop() : 'Play sound';
+  if (act.type === 'obs') {
+    const [k, ...n] = String(act.value || '').split(':');
+    const kind = (OBS_KINDS.find((x) => x[0] === k) || [0, 'OBS'])[1].replace('…', '');
+    return n.join(':') ? `OBS: ${kind.replace(/^Switch to scene$/, 'scene')} ${n.join(':')}` : 'OBS: ' + kind;
+  }
   if (act.type === 'mic') return (MIC_MODES.find((m) => m[0] === act.value) || MIC_MODES[0])[1].replace(' (toggle)', '') + ' microphone';
   if (!act.value) return (TYPES.find((t) => t[0] === act.type) || [0, act.type])[1];
   return act.value;
@@ -373,7 +392,10 @@ function keyHTML(id, key, extra = '') {
   const marks = ['DOUBLE', 'HOLD'].filter((g) => key.actions[g].type !== 'none').map(() => '<i></i>').join('');
   const title = key.label ? `<span class="k-title">${esc(key.label)}</span>` : '';
   const muted = micMuted && GESTURES.some((g) => key.actions[g.id].type === 'mic');
-  const face = key.image ? `<img class="k-img" src="${key.image}" alt="" draggable="false">` : icon(key.icon || actionIcon(key.actions.TAP));
+  // A Mute Microphone key shows mic / mic-off by itself, unless the user picked another icon.
+  let ic = key.icon || actionIcon(key.actions.TAP);
+  if (key.actions.TAP.type === 'mic' && (ic === 'mic' || ic === 'mic-off')) ic = micMuted ? 'mic-off' : 'mic';
+  const face = key.image ? `<img class="k-img" src="${key.image}" alt="" draggable="false">` : icon(ic);
   const led = key.light && key.light !== 'off' ? `<span class="k-led ${ledLevels[id] ? 'lit' : ''}" title="Button light"></span>` : '';
   return `<div class="key c-${key.color} ${key.label ? 'has-title' : ''} ${key.image ? 'has-img' : ''} ${muted ? 'mic-muted' : ''} ${extra}" data-key="${id}" draggable="true">
     <span class="k-marks">${marks}</span>${face}${title}${led}</div>`;
@@ -602,7 +624,7 @@ function renderInspector() {
   const type = $('#actType');
   if (type) type.addEventListener('change', () => {
     const t = type.value;
-    const fresh = { type: t, value: t === 'media' ? 'play_pause' : t === 'profile' ? '__next__' : t === 'mic' ? 'toggle' : '', name: TYPES.find((x) => x[0] === t)[1], icon: TYPE_ICONS[t] };
+    const fresh = { type: t, value: t === 'media' ? 'play_pause' : t === 'profile' ? '__next__' : t === 'mic' ? 'toggle' : t === 'obs' ? 'stream' : t === 'volume' ? '30' : '', name: TYPES.find((x) => x[0] === t)[1], icon: TYPE_ICONS[t] };
     if (t === 'multi') fresh.steps = [];
     key.actions[gest] = fresh;
     save(); renderKeys(); renderInspector();
@@ -620,9 +642,19 @@ function refreshPreview() {
 function valueRow(act, id) {
   return `<label class="lbl">${valueLabel(act.type)}</label>${valueControl(act, id, true)}`;
 }
-function valueLabel(t) { return { media: 'Key', hotkey: 'Keys', website: 'Address', app: 'App or file', folder: 'Folder', mic: 'Do', text: 'Text', profile: 'Profile', delay: 'Wait' }[t] || 'Value'; }
+function valueLabel(t) { return { media: 'Key', hotkey: 'Keys', website: 'Address', app: 'App or file', folder: 'Folder', mic: 'Do', volume: 'Volume', sound: 'Sound file', obs: 'Do', text: 'Text', profile: 'Profile', delay: 'Wait' }[t] || 'Value'; }
 function valueControl(act, id, withHint) {
   const t = act.type;
+  if (t === 'volume') return `<div class="row"><input class="field" id="${id}" type="number" min="0" max="100" step="5" value="${esc(act.value || '30')}" style="width:90px"><span class="sub">%</span></div>`;
+  if (t === 'obs') {
+    const [k0, ...n] = String(act.value || 'stream').split(':');
+    const k = OBS_KINDS.some((x) => x[0] === k0) ? k0 : 'stream';
+    const named = k === 'scene' || k === 'mute';
+    return `<div data-obs="${id}"><input type="hidden" id="${id}" value="${esc(act.value || 'stream')}">
+      <div class="row"><select class="field obs-k">${OBS_KINDS.map(([v, l]) => `<option value="${v}" ${v === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
+      ${named ? `<input class="field obs-n" list="${id}-list" spellcheck="false" placeholder="${k === 'scene' ? 'Scene name' : 'Source name, e.g. Mic/Aux'}" value="${esc(n.join(':'))}"><datalist id="${id}-list"></datalist><button class="btn obs-load">Load from OBS</button>` : ''}</div>
+      ${withHint ? `<div class="sub">${esc(OBS_TIP)}</div>` : ''}</div>`;
+  }
   if (t === 'mic') {
     return `<div><select class="field" id="${id}">${MIC_MODES.map(([v, n]) => `<option value="${v}" ${v === (act.value || 'toggle') ? 'selected' : ''}>${n}</option>`).join('')}</select>${withHint ? '<div class="sub">Mutes the microphone in Windows, so every app hears silence.</div>' : ''}</div>`;
   }
@@ -636,12 +668,14 @@ function valueControl(act, id, withHint) {
     website: 'Opens in your default browser.',
     app: 'Browse for a program or file, or type a program name such as notepad.',
     folder: 'Opens this folder in File Explorer.',
+    sound: 'Plays through your speakers. Change the sound volume in Settings.',
     text: 'Typed wherever the cursor is.',
   }[t];
-  const ph = { hotkey: 'ctrl+shift+m', website: 'https://www.example.com', app: 'notepad', folder: 'C:\\Users\\you\\Videos', text: 'Text to type' }[t];
+  const ph = { hotkey: 'ctrl+shift+m', website: 'https://www.example.com', app: 'notepad', folder: 'C:\\Users\\you\\Videos', sound: 'C:\\Users\\you\\Music\\airhorn.mp3', text: 'Text to type' }[t];
   const extra = t === 'hotkey' ? `<button class="btn rec" data-rec="${id}">${icon('dot')}Record</button>`
     : t === 'app' ? `<button class="btn" data-browse="${id}">Browse…</button>`
-    : t === 'folder' ? `<button class="btn" data-browse-folder="${id}">Browse…</button>` : '';
+    : t === 'folder' ? `<button class="btn" data-browse-folder="${id}">Browse…</button>`
+    : t === 'sound' ? `<button class="btn" data-browse-sound="${id}">Browse…</button><button class="btn ghost" data-play="${id}" title="Listen">${icon('playsm')}</button>` : '';
   return `<div><div class="row"><input class="field" id="${id}" spellcheck="false" placeholder="${esc(ph)}" value="${esc(act.value)}">${extra}</div>${withHint ? `<div class="sub">${esc(hint)}</div>` : ''}</div>`;
 }
 function bindValue(root, id, act, after) {
@@ -655,6 +689,29 @@ function bindValue(root, id, act, after) {
   if (browse) browse.addEventListener('click', async () => { const f = await api.pickFile(); if (f) { el.value = f; commit(); } });
   const browseDir = $(`[data-browse-folder="${id}"]`, root);
   if (browseDir) browseDir.addEventListener('click', async () => { const f = await api.pickFolder(); if (f) { el.value = f; commit(); } });
+  const browseSnd = $(`[data-browse-sound="${id}"]`, root);
+  if (browseSnd) browseSnd.addEventListener('click', async () => { const f = await api.pickSound(); if (f) { el.value = f; commit(); } });
+  const play = $(`[data-play="${id}"]`, root);
+  if (play) play.addEventListener('click', async () => { const r = await api.test({ type: 'sound', value: el.value }); if (!r.ok) toast(r.result, true); });
+  const obsBox = $(`[data-obs="${id}"]`, root);
+  if (obsBox) {
+    const kSel = $('.obs-k', obsBox);
+    const nIn = $('.obs-n', obsBox);
+    const setVal = () => { const k = kSel.value; el.value = k === 'scene' || k === 'mute' ? `${k}:${nIn ? nIn.value.trim() : ''}` : k; commit(); };
+    kSel.addEventListener('change', () => { setVal(); renderInspector(); });
+    if (nIn) nIn.addEventListener('input', setVal);
+    const load = $('.obs-load', obsBox);
+    if (load) load.addEventListener('click', async () => {
+      load.disabled = true; load.textContent = 'Loading…';
+      const r = await api.obsLists();
+      load.disabled = false; load.textContent = 'Load from OBS';
+      if (!r.ok) { toast(r.error, true); return; }
+      const names = kSel.value === 'scene' ? r.scenes : r.inputs;
+      $('datalist', obsBox).innerHTML = names.map((x) => `<option value="${esc(x)}">`).join('');
+      toast(`Found ${names.length} ${kSel.value === 'scene' ? 'scenes' : 'audio sources'}. Click the box to pick one.`);
+      nIn.focus();
+    });
+  }
 }
 
 // multi-action steps
@@ -675,7 +732,7 @@ function bindSteps(root, act) {
   $$('.step-type', root).forEach((sel2) => sel2.addEventListener('change', () => {
     const i = +sel2.dataset.i;
     const t = sel2.value;
-    act.steps[i] = { type: t, value: t === 'media' ? 'play_pause' : t === 'delay' ? '500' : t === 'mic' ? 'toggle' : '' };
+    act.steps[i] = { type: t, value: t === 'media' ? 'play_pause' : t === 'delay' ? '500' : t === 'mic' ? 'toggle' : t === 'obs' ? 'stream' : t === 'volume' ? '30' : '' };
     save(); renderInspector();
   }));
   $$('[data-mv]', root).forEach((b) => b.addEventListener('click', () => {
@@ -879,7 +936,7 @@ function renderCodeInspector(box) {
   const type = $('#actType');
   if (type) type.addEventListener('change', () => {
     const t = type.value;
-    code.action = { type: t, value: t === 'media' ? 'play_pause' : t === 'profile' ? '__next__' : t === 'mic' ? 'toggle' : '', name: TYPES.find((x) => x[0] === t)[1], icon: TYPE_ICONS[t] };
+    code.action = { type: t, value: t === 'media' ? 'play_pause' : t === 'profile' ? '__next__' : t === 'mic' ? 'toggle' : t === 'obs' ? 'stream' : t === 'volume' ? '30' : '', name: TYPES.find((x) => x[0] === t)[1], icon: TYPE_ICONS[t] };
     if (t === 'multi') code.action.steps = [];
     save(); renderCodes(); renderInspector();
   });
@@ -1229,6 +1286,24 @@ function bind() {
   $('#updateBtn').addEventListener('click', openUpdate);
   $('#updCheck').addEventListener('click', manualCheck);
   $('#btSetup').addEventListener('click', openBluetooth);
+  const sv = $('#sndVol');
+  sv.value = cfg.settings.soundVolume ?? 80;
+  $('#sndVolVal').textContent = sv.value + ' %';
+  sv.addEventListener('input', () => { cfg.settings.soundVolume = +sv.value; $('#sndVolVal').textContent = sv.value + ' %'; save(false); });
+  const o = cfg.settings.obs || {};
+  $('#obsHost').value = o.host || '127.0.0.1';
+  $('#obsPort').value = o.port || 4455;
+  $('#obsPass').value = o.password || '';
+  const saveObs = () => { cfg.settings.obs = { host: $('#obsHost').value.trim() || '127.0.0.1', port: +$('#obsPort').value || 4455, password: $('#obsPass').value }; save(false); };
+  ['#obsHost', '#obsPort', '#obsPass'].forEach((s) => $(s).addEventListener('change', saveObs));
+  $('#obsTest').addEventListener('click', async () => {
+    saveObs();
+    const b = $('#obsTest'); b.disabled = true; b.textContent = '…';
+    await new Promise((r) => setTimeout(r, 300));
+    const r = await api.obsLists();
+    b.disabled = false; b.textContent = 'Test';
+    toast(r.ok ? `Connected to OBS: ${r.scenes.length} scenes, ${r.inputs.length} sources` : r.error, !r.ok);
+  });
   const lb = $('#ledBright');
   lb.value = cfg.settings.ledBrightness || 60;
   $('#ledBrightVal').textContent = lb.value + ' %';
@@ -1255,6 +1330,13 @@ async function start() {
     $$('#keys .key').forEach((el) => { const d = $('.k-led', el); if (d) d.classList.toggle('lit', !!ledLevels[el.dataset.key]); });
   };
   api.onLeds(showLeds);
+  let sound = null;   // the sound playing now (a new press restarts it)
+  api.onSound(({ url, volume }) => {
+    if (sound) sound.pause();
+    sound = new Audio(url);
+    sound.volume = Math.max(0, Math.min(1, volume));
+    sound.play().catch((e) => toast('Could not play the sound: ' + e.message, true));
+  });
   api.ledState().then(showLeds);
   api.micState().then((m) => { if (m && m.muted !== micMuted) { micMuted = m.muted; renderKeys(); } });
   if (!cfg.settings.welcomed) openWelcome();
