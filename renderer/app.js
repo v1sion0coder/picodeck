@@ -12,6 +12,14 @@ const TYPES = [['hotkey', 'Hotkey'], ['media', 'Media key'], ['mic', 'Mute micro
 const STEP_TYPES = [['hotkey', 'Hotkey'], ['media', 'Media key'], ['mic', 'Mute microphone'], ['website', 'Open website'], ['app', 'Open app or file'],
   ['folder', 'Open folder'], ['text', 'Type text'], ['delay', 'Wait']];
 const TYPE_ICONS = { hotkey: 'keyboard', media: 'music', mic: 'mic-off', website: 'globe', app: 'app', folder: 'folder', text: 'text', profile: 'layers', multi: 'list', delay: 'timer' };
+const LIGHT_MODES = [
+  ['off', 'Off', 'No light'],
+  ['press', 'Press', 'glows while you hold the button'],
+  ['mic', 'Mic', 'glows while your microphone is muted'],
+  ['on', 'Always', 'always on'],
+  ['toggle', 'Toggle', 'each press turns it on or off'],
+];
+const LED_PINS = ['GP2', 'GP3', 'GP4', 'GP5', 'GP6', 'GP14', 'GP16', 'GP17'];
 const MIC_MODES = [['toggle', 'Mute / unmute (toggle)'], ['mute', 'Mute'], ['unmute', 'Unmute']];
 const MEDIA = [['play_pause', 'Play / Pause'], ['next', 'Next track'], ['previous', 'Previous track'],
   ['volume_up', 'Volume up'], ['volume_down', 'Volume down'], ['mute', 'Mute'], ['stop', 'Stop']];
@@ -128,6 +136,8 @@ function previewApi() {
     pickImage: async () => null,
     micState: async () => ({ muted: false, name: 'Microphone' }),
     onMic(cb) { window.__mic = cb; },
+    ledState: async () => ({}),
+    onLeds(cb) { window.__leds = cb; },
   };
 }
 
@@ -364,9 +374,11 @@ function keyHTML(id, key, extra = '') {
   const title = key.label ? `<span class="k-title">${esc(key.label)}</span>` : '';
   const muted = micMuted && GESTURES.some((g) => key.actions[g.id].type === 'mic');
   const face = key.image ? `<img class="k-img" src="${key.image}" alt="" draggable="false">` : icon(key.icon || actionIcon(key.actions.TAP));
+  const led = key.light && key.light !== 'off' ? `<span class="k-led ${ledLevels[id] ? 'lit' : ''}" title="Button light"></span>` : '';
   return `<div class="key c-${key.color} ${key.label ? 'has-title' : ''} ${key.image ? 'has-img' : ''} ${muted ? 'mic-muted' : ''} ${extra}" data-key="${id}" draggable="true">
-    <span class="k-marks">${marks}</span>${face}${title}</div>`;
+    <span class="k-marks">${marks}</span>${face}${title}${led}</div>`;
 }
+let ledLevels = {};     // key -> LED brightness the Pico shows right now
 let micMuted = false;   // Windows microphone mute state, shown as a red glow on Mute Microphone keys
 
 // Shrinks a picture to a small square (cover crop) so it fits on a key and keeps the settings file small.
@@ -534,6 +546,10 @@ function renderInspector() {
         <label class="lbl">Background</label>
         <div class="colors" id="colors">${COLORS.map((c) => `<button class="c-${c} ${c === key.color && !isEmpty(key) ? 'on' : ''}" data-c="${c}" title="${c}"></button>`).join('')}</div>
       </div>
+      <div>
+        <label class="lbl">Button light <span class="lbl-hint">LED on ${LED_PINS[n - 1]}</span></label>
+        <div class="light-modes" id="lightModes">${LIGHT_MODES.map(([v, t, tip]) => `<button data-l="${v}" class="${(key.light || 'off') === v ? 'on' : ''}" title="${esc(tip)}">${t}</button>`).join('')}</div>
+      </div>
     </div>
     <div class="insp-right">
       <div class="tabs">${tabs}</div>
@@ -556,6 +572,12 @@ function renderInspector() {
       toast('Picture added to the key');
     } catch (e) { toast(e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, ''), true); }
   });
+  $$('#lightModes button', box).forEach((b) => b.addEventListener('click', () => {
+    key.light = b.dataset.l;
+    save(); renderKeys(); renderInspector();
+    const m = LIGHT_MODES.find((x) => x[0] === key.light);
+    if (key.light !== 'off') toast(`Light: ${m[2]}`);
+  }));
   const imgDel = $('#kImgDel');
   if (imgDel) imgDel.addEventListener('click', () => { key.image = ''; save(); renderKeys(); renderInspector(); });
   $$('#colors button', box).forEach((b) => b.addEventListener('click', () => {
@@ -1207,6 +1229,10 @@ function bind() {
   $('#updateBtn').addEventListener('click', openUpdate);
   $('#updCheck').addEventListener('click', manualCheck);
   $('#btSetup').addEventListener('click', openBluetooth);
+  const lb = $('#ledBright');
+  lb.value = cfg.settings.ledBrightness || 60;
+  $('#ledBrightVal').textContent = lb.value + ' %';
+  lb.addEventListener('input', () => { cfg.settings.ledBrightness = +lb.value; $('#ledBrightVal').textContent = lb.value + ' %'; save(false); });
 }
 
 async function start() {
@@ -1223,6 +1249,13 @@ async function start() {
   api.onBtDevice((d) => { if (onBtDevice) onBtDevice(d); });
   renderWireless();
   api.onMic((m) => { if (m.muted !== micMuted) { micMuted = m.muted; renderKeys(); } });
+  const showLeds = (l) => {
+    if (JSON.stringify(l) === JSON.stringify(ledLevels)) return;
+    ledLevels = l || {};
+    $$('#keys .key').forEach((el) => { const d = $('.k-led', el); if (d) d.classList.toggle('lit', !!ledLevels[el.dataset.key]); });
+  };
+  api.onLeds(showLeds);
+  api.ledState().then(showLeds);
   api.micState().then((m) => { if (m && m.muted !== micMuted) { micMuted = m.muted; renderKeys(); } });
   if (!cfg.settings.welcomed) openWelcome();
   renderAll();

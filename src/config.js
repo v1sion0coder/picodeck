@@ -4,6 +4,8 @@ const path = require('path');
 
 const KEY_IDS = ['B1', 'B2', 'B3', 'B4', 'B5', 'B6', 'B7', 'B8'];
 const GESTURES = ['TAP', 'DOUBLE', 'HOLD'];
+// Button light modes: off, glow while pressed, glow while the mic is muted, always on, switch on/off with each press
+const LIGHT_MODES = ['off', 'press', 'mic', 'on', 'toggle'];
 
 function emptyKey() {
   return { label: '', icon: '', color: 'gray', auto: true, repeat: false, actions: { TAP: none(), DOUBLE: none(), HOLD: none() } };
@@ -54,6 +56,8 @@ function normalize(cfg) {
   cfg.settings = Object.assign({}, base.settings, cfg.settings || {});
   if (!['fast', 'normal', 'relaxed'].includes(cfg.settings.speed)) cfg.settings.speed = 'normal';
   cfg.settings.welcomed = !!cfg.settings.welcomed;
+  const lb = parseInt(cfg.settings.ledBrightness, 10);
+  cfg.settings.ledBrightness = Number.isFinite(lb) ? Math.max(5, Math.min(100, lb)) : 60;
   const bt = cfg.settings.bt;
   cfg.settings.bt = bt && /^[0-9A-F]{12}$/.test(String(bt.address)) ? { address: String(bt.address), name: String(bt.name || 'PicoDeck') } : null;
   for (const p of cfg.profiles) {
@@ -74,6 +78,7 @@ function normalize(cfg) {
       key.actions = Object.assign({}, emptyKey().actions, key.actions || {});
       for (const g of GESTURES) key.actions[g] = Object.assign(none(), key.actions[g] || {});
       key.repeat = !!key.repeat;
+      if (!LIGHT_MODES.includes(key.light)) key.light = 'off';
       key.image = typeof key.image === 'string' && key.image.startsWith('data:image/') && key.image.length < 400000 ? key.image : '';
       p.keys[k] = key;
     }
@@ -97,4 +102,4 @@ function save(file, cfg) {
   fs.renameSync(tmp, file);
 }
 
-module.exports = { load, save, normalize, defaultConfig, KEY_IDS, GESTURES };
+module.exports = { load, save, normalize, defaultConfig, KEY_IDS, GESTURES, LIGHT_MODES };

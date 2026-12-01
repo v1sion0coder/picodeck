@@ -110,6 +110,13 @@ class PicoLink extends EventEmitter {
     });
   }
 
+  // Sends one line to the Pico (for example "LED 1 80"). Ignored when nothing is connected.
+  write(line) {
+    if (this.port && this.status.connected) {
+      try { this.port.write(line + '\n'); } catch { /* port closing */ }
+    }
+  }
+
   close() {
     const sp = this.port;
     this.port = null;

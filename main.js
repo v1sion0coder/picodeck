@@ -34,8 +34,9 @@ function init() {
   createWindow();
   createTray();
   pico.on('status', (s) => {
-    if (!s.connected) recognizer.reset();
+    if (!s.connected) { recognizer.reset(); for (const k of Object.keys(pressed)) pressed[k] = false; }
     send('deck:status', s);
+    if (s.connected) setTimeout(() => updateLeds(true), 300);   // fresh connection: send every light again
   });
   pico.on('button', onButton);
   pico.start();
@@ -52,6 +53,7 @@ function onMic(muted) {
   if (mic.muted === muted) return;
   mic = { ...mic, muted };
   send('mic:state', mic);
+  updateLeds();
 }
 function startMicWatch() {
   if (micWatch || quitting) return;
@@ -64,13 +66,14 @@ function startMicWatch() {
     let i;
     while ((i = buf.indexOf('\n')) >= 0) {
       const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
-      try { const r = JSON.parse(line); if (r.ok) { mic = { muted: r.muted, name: r.name }; send('mic:state', mic); } } catch { /* ignore */ }
+      try { const r = JSON.parse(line); if (r.ok) { mic = { muted: r.muted, name: r.name }; send('mic:state', mic); updateLeds(); } } catch { /* ignore */ }
     }
   });
   micWatch.on('error', () => {});
   micWatch.on('exit', () => { micWatch = null; if (!quitting) setTimeout(startMicWatch, 5000); });
 }
 ipcMain.handle('mic:get', () => mic);
+ipcMain.handle('leds:get', () => { const l = {}; for (const id of config.KEY_IDS) l[id] = ledSent[id] || 0; return l; });
 
 // ---- updates
 let update = null;         // newest release info, once known
@@ -127,6 +130,7 @@ function setActive(id, reason) {
   cfg.activeProfile = id;
   config.save(CONFIG_FILE, cfg);
   send('deck:active', { id, reason });
+  updateLeds();
 }
 
 function switchProfile(value) {
@@ -282,10 +286,42 @@ function stopRepeat(key) {
   delete repeating[key];
 }
 
+// ---- button lights: an LED next to each button, set by its key's light mode
+const pressed = {};        // key -> true while held down
+const toggled = {};        // key -> on/off for the "toggle" light mode
+let ledSent = {};          // key -> level last sent to the Pico
+function ledLevel(id) {
+  const key = keyOf(id);
+  const full = cfg.settings.ledBrightness;
+  switch (key.light) {
+    case 'press': return pressed[id] ? full : 0;
+    case 'mic': return mic.muted ? full : 0;
+    case 'on': return full;
+    case 'toggle': return toggled[id] ? full : 0;
+    default: return 0;
+  }
+}
+function updateLeds(force = false) {
+  if (force) ledSent = {};
+  const levels = {};
+  for (const id of config.KEY_IDS) {
+    const level = +id.slice(1) <= cfg.buttons ? ledLevel(id) : 0;
+    levels[id] = level;
+    if (ledSent[id] !== level) {
+      pico.write(`LED ${id.slice(1)} ${level}`);
+      ledSent[id] = level;
+    }
+  }
+  send('leds:state', levels);
+}
+
 function onButton({ key, gesture }) {
   if (+key.slice(1) > cfg.buttons) return;
   if (gesture === 'DOWN' || gesture === 'UP') {
     rawFirmware = true;
+    pressed[key] = gesture === 'DOWN';
+    if (gesture === 'DOWN') toggled[key] = !toggled[key];
+    if (keyOf(key).light === 'press' || keyOf(key).light === 'toggle') updateLeds();
     if (gesture === 'DOWN') send('deck:down', { key });
     return gesture === 'DOWN' ? recognizer.onDown(key) : recognizer.onUp(key);
   }
@@ -342,6 +378,7 @@ ipcMain.handle('deck:save', (_e, next) => {
   cfg = config.normalize(next);
   cfg.settings.bt = bt;
   config.save(CONFIG_FILE, cfg);
+  updateLeds();
   if (before !== cfg.settings.startWithWindows) applyStartup();
   return true;
 });

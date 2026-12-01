@@ -13,9 +13,16 @@
 # Wireless (optional): a JDY-30 / HC-05 style Bluetooth module on UART0.
 #   module TXD -> GP1 (pin 2)   module RXD -> GP0 (pin 1)   VCC -> VBUS (pin 40)   GND -> GND
 # Every event also goes out over Bluetooth, and "PING" works there too.
+#
+# Button lights (optional): an LED for each button, controlled by the PicoDeck app.
+#   GP pin -> 220-330 ohm resistor -> LED long leg (+);  LED short leg (-) -> GND
+#   L1 = GP2 (pin 4)   L2 = GP3 (pin 5)   L3 = GP4 (pin 6)   L4 = GP5 (pin 7)
+#   L5 = GP6 (pin 9)   L6 = GP14 (pin 19) L7 = GP16 (pin 21) L8 = GP17 (pin 22)
+# The PC sends "LED 1 80" (light 1 at 80 %) or "LED 1 0" (off).
 import machine, time, sys, select
 
 BUTTON_PINS = [15, 13, 12, 11, 10, 9, 8, 7]   # B1 .. B8
+LED_PINS    = [2, 3, 4, 5, 6, 14, 16, 17]     # L1 .. L8
 HOLD_MS     = 600     # hold this long = HOLD
 DOUBLE_MS   = 300     # second tap within this time = DOUBLE
 DEBOUNCE_MS = 25     # ignore contact bounce this long after a change
@@ -53,6 +60,42 @@ def bt_setup():
 
 
 bt_setup()
+
+
+def make_led(gp):
+    try:   # weakest pin drive (2 mA) is kinder to an LED that has no resistor
+        pin = machine.Pin(gp, machine.Pin.OUT, drive=machine.Pin.DRIVE_0)
+    except Exception:
+        pin = machine.Pin(gp, machine.Pin.OUT)
+    pwm = machine.PWM(pin)
+    pwm.freq(1000)
+    pwm.duty_u16(0)
+    return pwm
+
+
+leds = [make_led(gp) for gp in LED_PINS]
+
+
+def set_led(n, level):
+    # level 0..100; squared so the steps look even to the eye
+    if 1 <= n <= len(leds):
+        level = max(0, min(100, level))
+        leds[n - 1].duty_u16(level * level * 65535 // 10000)
+
+
+def command(line):
+    # Handles one line from the PC. Returns the reply to send back, or None.
+    parts = line.strip().upper().split()
+    if not parts:
+        return None
+    if parts[0] == "PING":
+        return PONG
+    if parts[0] == "LED" and len(parts) == 3:
+        try:
+            set_led(int(parts[1]), int(parts[2]))
+        except ValueError:
+            pass
+    return None
 
 
 class Button:
@@ -126,8 +169,9 @@ while True:
     while poll.poll(0):                       # from the PC over USB
         ch = sys.stdin.read(1)
         if ch in ("\n", "\r"):
-            if buf.strip().upper() == "PING":
-                print(PONG)
+            reply = command(buf)
+            if reply:
+                print(reply)
             buf = ""
         else:
             buf += ch
@@ -135,8 +179,12 @@ while True:
         btbuf += bt.read()
         while b"\n" in btbuf:
             line, btbuf = btbuf.split(b"\n", 1)
-            if line.strip().upper() == b"PING":
-                bt.write(PONG + "\r\n")
+            try:
+                reply = command(line.decode())
+            except Exception:
+                reply = None
+            if reply:
+                bt.write(reply + "\r\n")
         if len(btbuf) > 64:
             btbuf = b""
     time.sleep_ms(1)

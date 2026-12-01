@@ -314,6 +314,18 @@ input[type=number].field { padding-right: 4px; }
 .key.has-img .k-title { background: rgba(0, 0, 0, .55); padding: 0 6px; border-radius: 3px; }
 .key.mic-muted { box-shadow: 0 0 0 2px #ff4d4d, 0 0 22px 4px rgba(255, 60, 60, .55); }
 
+/* button lights */
+.key .k-led { position: absolute; left: 8px; bottom: 8px; width: 8px; height: 8px; border-radius: 50%; background: rgba(0, 0, 0, .45); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .25); transition: background .08s, box-shadow .08s; z-index: 1; }
+.key .k-led.lit { background: #ff5a4f; box-shadow: 0 0 0 1px #ffb3ad, 0 0 10px 3px rgba(255, 80, 70, .8); }
+.light-modes { display: flex; flex-wrap: wrap; gap: 4px; }
+.light-modes button { height: 26px; padding: 0 8px; border: 1px solid var(--border-2); border-radius: 4px; background: transparent; color: var(--text-2); font-size: 12px; }
+.light-modes button:hover { background: var(--surface-3); color: var(--text); }
+.light-modes button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.lbl-hint { color: var(--text-3); font-weight: 400; margin-left: 6px; }
+.led-bright { display: flex; align-items: center; gap: 8px; }
+.led-bright input { width: 120px; accent-color: var(--accent); }
+.led-bright span { width: 38px; text-align: right; color: var(--text-2); font-size: 12px; }
+
 /* welcome screen */
 .dialog.welcome { width: 520px; }
 .welcome .dlg-body { padding: 30px 32px 24px; text-align: center; min-height: 290px; display: flex; flex-direction: column; align-items: center; justify-content: center; }

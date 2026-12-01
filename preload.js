@@ -10,6 +10,8 @@ contextBridge.exposeInMainWorld('deck', {
   pickImage: () => ipcRenderer.invoke('dialog:pickImage'),
   micState: () => ipcRenderer.invoke('mic:get'),
   onMic: (cb) => ipcRenderer.on('mic:state', (_e, m) => cb(m)),
+  ledState: () => ipcRenderer.invoke('leds:get'),
+  onLeds: (cb) => ipcRenderer.on('leds:state', (_e, l) => cb(l)),
   exportProfile: (p) => ipcRenderer.invoke('profile:export', p),
   importProfile: () => ipcRenderer.invoke('profile:import'),
   listApps: () => ipcRenderer.invoke('apps:list'),

@@ -8,7 +8,8 @@ Shortcut buttons for your PC, powered by a **Raspberry Pi Pico**, and a Windows 
 
 ## Features
 
-- **New in 1.6:** Mute Microphone (mutes the Windows mic for every app, key glows red while muted), Open Folder, your own pictures on keys, and a welcome screen for first-time setup
+- **Button lights (new in 1.7):** an LED per button (GP2, GP3, GP4, GP5, GP6, GP14, GP16, GP17, each through a 220–330 Ω resistor to GND) that glows while pressed, while the mic is muted, always, or toggles with each press; brightness in Settings
+- **1.6:** Mute Microphone (mutes the Windows mic for every app, key glows red while muted), Open Folder, your own pictures on keys, and a welcome screen for first-time setup
 - **Wireless (1.5):** use a Bluetooth serial module (JDY-30, HC-05, HC-06) on the Pico's UART0 and pair it from Settings → Wireless. USB is used whenever the cable is plugged in
 - **Updates in the app (1.4):** PicoDeck checks GitHub for new versions and updates itself with one click
 - **Instant buttons (1.3):** tap-only keys fire on press, holds fire while still held, repeat while held, no lost presses on fast presses, and a Quick / Normal / Relaxed button timing setting
