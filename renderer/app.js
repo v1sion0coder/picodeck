@@ -7,11 +7,12 @@ const PINS = ['Pin 20 (GP15)', 'Pin 17 (GP13)', 'Pin 16 (GP12)', 'Pin 15 (GP11)'
   'Pin 14 (GP10)', 'Pin 12 (GP9)', 'Pin 11 (GP8)', 'Pin 10 (GP7)'];
 const GESTURES = [{ id: 'TAP', name: 'Tap' }, { id: 'DOUBLE', name: 'Double tap' }, { id: 'HOLD', name: 'Hold' }];
 const COLORS = ['gray', 'black', 'red', 'orange', 'yellow', 'green', 'teal', 'blue', 'indigo', 'purple', 'pink'];
-const TYPES = [['hotkey', 'Hotkey'], ['media', 'Media key'], ['website', 'Open website'], ['app', 'Open app or file'],
-  ['text', 'Type text'], ['profile', 'Switch profile'], ['multi', 'Multi action']];
-const STEP_TYPES = [['hotkey', 'Hotkey'], ['media', 'Media key'], ['website', 'Open website'], ['app', 'Open app or file'],
-  ['text', 'Type text'], ['delay', 'Wait']];
-const TYPE_ICONS = { hotkey: 'keyboard', media: 'music', website: 'globe', app: 'app', text: 'text', profile: 'layers', multi: 'list', delay: 'timer' };
+const TYPES = [['hotkey', 'Hotkey'], ['media', 'Media key'], ['mic', 'Mute microphone'], ['website', 'Open website'], ['app', 'Open app or file'],
+  ['folder', 'Open folder'], ['text', 'Type text'], ['profile', 'Switch profile'], ['multi', 'Multi action']];
+const STEP_TYPES = [['hotkey', 'Hotkey'], ['media', 'Media key'], ['mic', 'Mute microphone'], ['website', 'Open website'], ['app', 'Open app or file'],
+  ['folder', 'Open folder'], ['text', 'Type text'], ['delay', 'Wait']];
+const TYPE_ICONS = { hotkey: 'keyboard', media: 'music', mic: 'mic-off', website: 'globe', app: 'app', folder: 'folder', text: 'text', profile: 'layers', multi: 'list', delay: 'timer' };
+const MIC_MODES = [['toggle', 'Mute / unmute (toggle)'], ['mute', 'Mute'], ['unmute', 'Unmute']];
 const MEDIA = [['play_pause', 'Play / Pause'], ['next', 'Next track'], ['previous', 'Previous track'],
   ['volume_up', 'Volume up'], ['volume_down', 'Volume down'], ['mute', 'Mute'], ['stop', 'Stop']];
 
@@ -40,6 +41,7 @@ const CATALOG = [
   { cat: 'Media', icon: 'volume-up', color: 'blue', name: 'Volume Up', a: { type: 'media', value: 'volume_up' } },
   { cat: 'Media', icon: 'volume-down', color: 'blue', name: 'Volume Down', a: { type: 'media', value: 'volume_down' } },
   { cat: 'Media', icon: 'volume-mute', color: 'blue', name: 'Mute Sound', a: { type: 'media', value: 'mute' } },
+  { cat: 'System', icon: 'mic-off', color: 'red', name: 'Mute Microphone', a: { type: 'mic', value: 'toggle' }, tip: 'Mutes your microphone in Windows itself, so it is muted in every app at once: Discord, OBS, games and calls. The key glows red in PicoDeck while the mic is muted.' },
   { cat: 'System', icon: 'crop', color: 'teal', name: 'Screenshot', a: { type: 'hotkey', value: 'win+shift+s' } },
   { cat: 'System', icon: 'lock', color: 'gray', name: 'Lock PC', a: { type: 'hotkey', value: 'win+l' } },
   { cat: 'System', icon: 'monitor', color: 'gray', name: 'Show Desktop', a: { type: 'hotkey', value: 'win+d' } },
@@ -49,6 +51,7 @@ const CATALOG = [
   { cat: 'Open', icon: 'video', color: 'red', name: 'YouTube', a: { type: 'website', value: 'https://www.youtube.com' } },
   { cat: 'Open', icon: 'chat', color: 'purple', name: 'Twitch', a: { type: 'website', value: 'https://www.twitch.tv' } },
   { cat: 'Open', icon: 'folder', color: 'yellow', name: 'File Explorer', a: { type: 'app', value: 'explorer' } },
+  { cat: 'Open', icon: 'folder', color: 'orange', name: 'Open Folder', a: { type: 'folder', value: '' }, tip: 'Click Browse and pick a folder, for example your Downloads or your OBS recordings.' },
   { cat: 'Open', icon: 'calculator', color: 'gray', name: 'Calculator', a: { type: 'app', value: 'calc' } },
   { cat: 'Custom', icon: 'globe', color: 'blue', name: 'Website', a: { type: 'website', value: 'https://' } },
   { cat: 'Custom', icon: 'app', color: 'orange', name: 'Open App or File', a: { type: 'app', value: '' } },
@@ -121,6 +124,10 @@ function previewApi() {
     btPair: (d) => new Promise((res) => setTimeout(() => res({ ok: true, port: 'COM15', bt: { address: d.address, name: d.name } }), 1200)),
     btForget: async () => ({ ok: true }),
     onBtDevice(cb) { window.__btDev = cb; },
+    pickFolder: async () => 'C:\\Users\\you\\Videos',
+    pickImage: async () => null,
+    micState: async () => ({ muted: false, name: 'Microphone' }),
+    onMic(cb) { window.__mic = cb; },
   };
 }
 
@@ -160,10 +167,11 @@ function describe(act) {
   if (act.type === 'profile') return act.value === '__next__' || !act.value ? 'Next profile' : 'Profile: ' + profileName(act.value);
   if (act.type === 'multi') { const n = (act.steps || []).length; return `${n} step${n === 1 ? '' : 's'}`; }
   if (act.type === 'delay') return `Wait ${act.value || 0} ms`;
+  if (act.type === 'mic') return (MIC_MODES.find((m) => m[0] === act.value) || MIC_MODES[0])[1].replace(' (toggle)', '') + ' microphone';
   if (!act.value) return (TYPES.find((t) => t[0] === act.type) || [0, act.type])[1];
   return act.value;
 }
-function isEmpty(key) { return !key.icon && !key.label && GESTURES.every((g) => key.actions[g.id].type === 'none'); }
+function isEmpty(key) { return !key.icon && !key.label && !key.image && GESTURES.every((g) => key.actions[g.id].type === 'none'); }
 
 function migrate(p) {
   p.keys = p.keys || {};
@@ -354,8 +362,27 @@ function keyHTML(id, key, extra = '') {
   if (isEmpty(key)) return `<div class="key empty ${extra}" data-key="${id}" draggable="true">${icon('plus')}</div>`;
   const marks = ['DOUBLE', 'HOLD'].filter((g) => key.actions[g].type !== 'none').map(() => '<i></i>').join('');
   const title = key.label ? `<span class="k-title">${esc(key.label)}</span>` : '';
-  return `<div class="key c-${key.color} ${key.label ? 'has-title' : ''} ${extra}" data-key="${id}" draggable="true">
-    <span class="k-marks">${marks}</span>${icon(key.icon || actionIcon(key.actions.TAP))}${title}</div>`;
+  const muted = micMuted && GESTURES.some((g) => key.actions[g.id].type === 'mic');
+  const face = key.image ? `<img class="k-img" src="${key.image}" alt="" draggable="false">` : icon(key.icon || actionIcon(key.actions.TAP));
+  return `<div class="key c-${key.color} ${key.label ? 'has-title' : ''} ${key.image ? 'has-img' : ''} ${muted ? 'mic-muted' : ''} ${extra}" data-key="${id}" draggable="true">
+    <span class="k-marks">${marks}</span>${face}${title}</div>`;
+}
+let micMuted = false;   // Windows microphone mute state, shown as a red glow on Mute Microphone keys
+
+// Shrinks a picture to a small square (cover crop) so it fits on a key and keeps the settings file small.
+function shrinkImage(dataUrl) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      const S = 160;
+      const c = document.createElement('canvas'); c.width = S; c.height = S;
+      const s = Math.min(img.width, img.height);
+      c.getContext('2d').drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, S, S);
+      resolve(c.toDataURL('image/png'));
+    };
+    img.onerror = () => reject(new Error('That file is not a picture PicoDeck can read'));
+    img.src = dataUrl;
+  });
 }
 
 function renderKeys() {
@@ -499,7 +526,8 @@ function renderInspector() {
         </div>
       </div>
       <div style="display:flex;flex-direction:column;gap:4px;min-height:0;flex:1">
-        <label class="lbl">Icon</label>
+        <div class="row" style="justify-content:space-between"><label class="lbl">Icon</label>
+          <span class="row">${key.image ? '<button class="btn small ghost" id="kImgDel">Remove picture</button>' : ''}<button class="btn small" id="kImg">${icon('upload', 12)}${key.image ? 'Change picture' : 'Use a picture'}</button></span></div>
         <div class="icon-grid" id="icons">${KEY_ICON_IDS.map((i) => `<button data-i="${i}" class="${i === curIcon ? 'on' : ''}" title="${i}">${icon(i)}</button>`).join('')}</div>
       </div>
       <div>
@@ -517,7 +545,19 @@ function renderInspector() {
   if (rep) rep.addEventListener('change', () => { key.repeat = rep.checked; save(); renderKeys(); renderInspector(); });
   $$('.tab', box).forEach((t) => t.addEventListener('click', () => { gest = t.dataset.g; renderInspector(); }));
   $('#kTitle').addEventListener('input', (e) => { key.label = e.target.value; key.auto = false; save(); renderKeys(); refreshPreview(); });
-  $$('#icons button', box).forEach((b) => b.addEventListener('click', () => { key.icon = b.dataset.i; key.auto = false; save(); renderKeys(); renderInspector(); }));
+  $$('#icons button', box).forEach((b) => b.addEventListener('click', () => { key.icon = b.dataset.i; key.image = ''; key.auto = false; save(); renderKeys(); renderInspector(); }));
+  $('#kImg').addEventListener('click', async () => {
+    try {
+      const raw = await api.pickImage();
+      if (!raw) return;
+      key.image = await shrinkImage(raw);
+      key.auto = false;
+      save(); renderKeys(); renderInspector();
+      toast('Picture added to the key');
+    } catch (e) { toast(e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, ''), true); }
+  });
+  const imgDel = $('#kImgDel');
+  if (imgDel) imgDel.addEventListener('click', () => { key.image = ''; save(); renderKeys(); renderInspector(); });
   $$('#colors button', box).forEach((b) => b.addEventListener('click', () => {
     key.color = b.dataset.c; key.auto = false;
     if (!key.icon) key.icon = isEmpty(key) ? 'star' : actionIcon(key.actions.TAP);
@@ -540,7 +580,7 @@ function renderInspector() {
   const type = $('#actType');
   if (type) type.addEventListener('change', () => {
     const t = type.value;
-    const fresh = { type: t, value: t === 'media' ? 'play_pause' : t === 'profile' ? '__next__' : '', name: TYPES.find((x) => x[0] === t)[1], icon: TYPE_ICONS[t] };
+    const fresh = { type: t, value: t === 'media' ? 'play_pause' : t === 'profile' ? '__next__' : t === 'mic' ? 'toggle' : '', name: TYPES.find((x) => x[0] === t)[1], icon: TYPE_ICONS[t] };
     if (t === 'multi') fresh.steps = [];
     key.actions[gest] = fresh;
     save(); renderKeys(); renderInspector();
@@ -558,9 +598,12 @@ function refreshPreview() {
 function valueRow(act, id) {
   return `<label class="lbl">${valueLabel(act.type)}</label>${valueControl(act, id, true)}`;
 }
-function valueLabel(t) { return { media: 'Key', hotkey: 'Keys', website: 'Address', app: 'App or file', text: 'Text', profile: 'Profile', delay: 'Wait' }[t] || 'Value'; }
+function valueLabel(t) { return { media: 'Key', hotkey: 'Keys', website: 'Address', app: 'App or file', folder: 'Folder', mic: 'Do', text: 'Text', profile: 'Profile', delay: 'Wait' }[t] || 'Value'; }
 function valueControl(act, id, withHint) {
   const t = act.type;
+  if (t === 'mic') {
+    return `<div><select class="field" id="${id}">${MIC_MODES.map(([v, n]) => `<option value="${v}" ${v === (act.value || 'toggle') ? 'selected' : ''}>${n}</option>`).join('')}</select>${withHint ? '<div class="sub">Mutes the microphone in Windows, so every app hears silence.</div>' : ''}</div>`;
+  }
   if (t === 'media') return `<select class="field" id="${id}">${MEDIA.map(([v, n]) => `<option value="${v}" ${v === act.value ? 'selected' : ''}>${n}</option>`).join('')}</select>`;
   if (t === 'profile') {
     return `<select class="field" id="${id}"><option value="__next__" ${act.value === '__next__' ? 'selected' : ''}>Next profile</option>${cfg.profiles.map((p) => `<option value="${p.id}" ${p.id === act.value ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select>`;
@@ -570,11 +613,13 @@ function valueControl(act, id, withHint) {
     hotkey: 'Click Record and press the keys, or type them separated by +. F13 to F24 are unused by most apps, which makes them good for OBS and games.',
     website: 'Opens in your default browser.',
     app: 'Browse for a program or file, or type a program name such as notepad.',
+    folder: 'Opens this folder in File Explorer.',
     text: 'Typed wherever the cursor is.',
   }[t];
-  const ph = { hotkey: 'ctrl+shift+m', website: 'https://www.example.com', app: 'notepad', text: 'Text to type' }[t];
+  const ph = { hotkey: 'ctrl+shift+m', website: 'https://www.example.com', app: 'notepad', folder: 'C:\\Users\\you\\Videos', text: 'Text to type' }[t];
   const extra = t === 'hotkey' ? `<button class="btn rec" data-rec="${id}">${icon('dot')}Record</button>`
-    : t === 'app' ? `<button class="btn" data-browse="${id}">Browse…</button>` : '';
+    : t === 'app' ? `<button class="btn" data-browse="${id}">Browse…</button>`
+    : t === 'folder' ? `<button class="btn" data-browse-folder="${id}">Browse…</button>` : '';
   return `<div><div class="row"><input class="field" id="${id}" spellcheck="false" placeholder="${esc(ph)}" value="${esc(act.value)}">${extra}</div>${withHint ? `<div class="sub">${esc(hint)}</div>` : ''}</div>`;
 }
 function bindValue(root, id, act, after) {
@@ -586,6 +631,8 @@ function bindValue(root, id, act, after) {
   if (rec) rec.addEventListener('click', () => startRecording(el, rec, commit));
   const browse = $(`[data-browse="${id}"]`, root);
   if (browse) browse.addEventListener('click', async () => { const f = await api.pickFile(); if (f) { el.value = f; commit(); } });
+  const browseDir = $(`[data-browse-folder="${id}"]`, root);
+  if (browseDir) browseDir.addEventListener('click', async () => { const f = await api.pickFolder(); if (f) { el.value = f; commit(); } });
 }
 
 // multi-action steps
@@ -606,7 +653,7 @@ function bindSteps(root, act) {
   $$('.step-type', root).forEach((sel2) => sel2.addEventListener('change', () => {
     const i = +sel2.dataset.i;
     const t = sel2.value;
-    act.steps[i] = { type: t, value: t === 'media' ? 'play_pause' : t === 'delay' ? '500' : '' };
+    act.steps[i] = { type: t, value: t === 'media' ? 'play_pause' : t === 'delay' ? '500' : t === 'mic' ? 'toggle' : '' };
     save(); renderInspector();
   }));
   $$('[data-mv]', root).forEach((b) => b.addEventListener('click', () => {
@@ -810,7 +857,7 @@ function renderCodeInspector(box) {
   const type = $('#actType');
   if (type) type.addEventListener('change', () => {
     const t = type.value;
-    code.action = { type: t, value: t === 'media' ? 'play_pause' : t === 'profile' ? '__next__' : '', name: TYPES.find((x) => x[0] === t)[1], icon: TYPE_ICONS[t] };
+    code.action = { type: t, value: t === 'media' ? 'play_pause' : t === 'profile' ? '__next__' : t === 'mic' ? 'toggle' : '', name: TYPES.find((x) => x[0] === t)[1], icon: TYPE_ICONS[t] };
     if (t === 'multi') code.action.steps = [];
     save(); renderCodes(); renderInspector();
   });
@@ -866,6 +913,71 @@ function toast(msg, err) {
   const t = $('#toast');
   t.textContent = msg; t.classList.toggle('err', !!err); t.classList.add('show');
   clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2400);
+}
+
+// ------------------------------------------------------------------ welcome screen (first start)
+let welcomeRedraw = null;   // redraws the welcome window when the connection status changes
+
+function openWelcome() {
+  const modal = $('#modal');
+  let step = 0;
+  const STEPS = 4;
+  const finish = () => {
+    welcomeRedraw = null;
+    cfg.settings.welcomed = true;
+    save(false);
+    closeModal();
+  };
+  const draw = () => {
+    const dots = Array.from({ length: STEPS }, (_, i) => `<i class="${i === step ? 'on' : ''}"></i>`).join('');
+    let body = '';
+    if (step === 0) {
+      body = `<div class="wl-hero">${icon('zap', 34)}</div>
+        <h2 class="wl-title">Welcome to PicoDeck</h2>
+        <p class="wl-text">Your Raspberry Pi Pico buttons can now mute Discord, start OBS, control music and anything else on your PC. This takes about a minute to set up.</p>`;
+    } else if (step === 1) {
+      const ok = status.connected;
+      body = `<h2 class="wl-title">Connect your PicoDeck</h2>
+        <div class="wl-status ${ok ? 'ok' : ''}">${icon(ok ? 'check' : 'dot', 18)}<span>${ok ? esc(status.text) : 'Plug your PicoDeck into a USB port…'}</span></div>
+        <p class="wl-text">${ok ? 'Found it. You can go on.' : 'PicoDeck finds it by itself as soon as it is plugged in. The Pico needs the PicoDeck firmware (main.py) on it.'}</p>
+        <div class="row" style="justify-content:center;gap:8px">
+          ${ok ? '' : '<button class="btn" id="wlBt">Use Bluetooth instead</button>'}
+        </div>`;
+    } else if (step === 2) {
+      body = `<h2 class="wl-title">How many buttons do you have?</h2>
+        <div class="wl-count">${[1, 3, 8].map((n) => `<button class="${cfg.buttons === n ? 'on' : ''}" data-n="${n}"><b>${n}</b><span>${n === 1 ? 'button' : 'buttons'}</span></button>`).join('')}</div>
+        <p class="wl-text">You can change this later in Settings.</p>`;
+    } else {
+      body = `<h2 class="wl-title">How it works</h2>
+        <div class="wl-tips">
+          <div>${icon('layers', 18)}<span><b>Drag an action</b> from the list on the right onto a key.</span></div>
+          <div>${icon('zap', 18)}<span>Every key has a <b>tap</b>, a <b>double tap</b> and a <b>hold</b>, so three actions per button.</span></div>
+          <div>${icon('mic-off', 18)}<span>Try <b>Mute Microphone</b>: it mutes you in every app, and the key glows red.</span></div>
+          <div>${icon('star', 18)}<span>Click a key to give it an icon, a colour or <b>your own picture</b>.</span></div>
+        </div>`;
+    }
+    modal.innerHTML = `<div class="dialog welcome" role="dialog" aria-label="Welcome to PicoDeck">
+      <div class="dlg-body">${body}</div>
+      <div class="dlg-foot">
+        <button class="btn ghost" id="wlSkip">${step === STEPS - 1 ? '' : 'Skip'}</button>
+        <span class="wl-dots">${dots}</span>
+        <span class="spacer"></span>
+        ${step > 0 ? '<button class="btn" id="wlBack">Back</button>' : ''}
+        <button class="btn primary" id="wlNext">${step === STEPS - 1 ? 'Start using PicoDeck' : step === 1 && !status.connected ? 'Later' : 'Next'}</button>
+      </div>
+    </div>`;
+    const skip = $('#wlSkip', modal);
+    if (step === STEPS - 1) skip.style.visibility = 'hidden'; else skip.addEventListener('click', finish);
+    const back = $('#wlBack', modal);
+    if (back) back.addEventListener('click', () => { step--; draw(); });
+    $('#wlNext', modal).addEventListener('click', () => { if (step === STEPS - 1) finish(); else { step++; draw(); } });
+    const bt = $('#wlBt', modal);
+    if (bt) bt.addEventListener('click', () => { welcomeRedraw = null; cfg.settings.welcomed = true; save(false); openBluetooth(); });
+    $$('.wl-count button', modal).forEach((b) => b.addEventListener('click', () => { cfg.buttons = +b.dataset.n; save(); renderAll(); draw(); }));
+  };
+  welcomeRedraw = () => { if (step === 1 && modal.classList.contains('open')) draw(); };
+  modal.classList.add('open');
+  draw();
 }
 
 // ------------------------------------------------------------------ wireless (Bluetooth)
@@ -1110,10 +1222,13 @@ async function start() {
   api.onUpdateProgress(onUpdateProgress);
   api.onBtDevice((d) => { if (onBtDevice) onBtDevice(d); });
   renderWireless();
+  api.onMic((m) => { if (m.muted !== micMuted) { micMuted = m.muted; renderKeys(); } });
+  api.micState().then((m) => { if (m && m.muted !== micMuted) { micMuted = m.muted; renderKeys(); } });
+  if (!cfg.settings.welcomed) openWelcome();
   renderAll();
   pushHistory();
   save(false);
-  api.onStatus((s) => { status = s; renderTitlebar(); renderWireless(); });
+  api.onStatus((s) => { status = s; renderTitlebar(); renderWireless(); if (welcomeRedraw) welcomeRedraw(); });
   api.onActive(({ id, reason }) => {
     if (!cfg.profiles.find((p) => p.id === id)) return;
     cfg.activeProfile = id; sel = null; selCode = null;

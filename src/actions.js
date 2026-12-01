@@ -1,9 +1,26 @@
 // Runs one key action: hotkey, media key, website, app/file, typed text,
 // profile switch or a multi action (several steps in a row).
 const { shell, clipboard } = require('electron');
-const { spawn } = require('child_process');
+const { spawn, execFile } = require('child_process');
 const fs = require('fs');
+const path = require('path');
 const keys = require('./keys');
+
+const MIC_HELPER = path.join(__dirname, '..', 'bin', 'micmute.exe').replace('app.asar', 'app.asar.unpacked');
+
+// Mutes the Windows microphone (every app hears silence). cmd: toggle | mute | unmute | get
+function mic(cmd) {
+  return new Promise((resolve, reject) => {
+    // generous timeout: Windows Defender scans a new helper the first time it runs
+    execFile(MIC_HELPER, [cmd], { windowsHide: true, timeout: 30000 }, (err, out) => {
+      try {
+        const r = JSON.parse(String(out).trim().split(/\r?\n/).pop());
+        if (r.ok) return resolve(r);
+        reject(new Error(r.error));
+      } catch { reject(new Error(err ? err.message : 'Microphone helper did not answer')); }
+    });
+  });
+}
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -34,6 +51,18 @@ async function run(action, ctx = {}) {
         spawn('cmd.exe', ['/c', 'start', '', value], { detached: true, windowsHide: true }).unref();
       }
       return `Started ${value}`;
+    }
+    case 'mic': {
+      const r = await mic(['mute', 'unmute'].includes(value) ? value : 'toggle');
+      if (ctx.onMic) ctx.onMic(r.muted);
+      return r.muted ? 'Microphone muted' : 'Microphone on';
+    }
+    case 'folder': {
+      if (!value) throw new Error('No folder set');
+      if (!fs.existsSync(value)) throw new Error('Folder not found: ' + value);
+      const err = await shell.openPath(value);
+      if (err) throw new Error(err);
+      return `Opened ${value}`;
     }
     case 'text': {
       if (!value) throw new Error('No text set');
@@ -68,4 +97,4 @@ async function run(action, ctx = {}) {
   }
 }
 
-module.exports = { run };
+module.exports = { run, mic, MIC_HELPER };

@@ -53,6 +53,7 @@ function normalize(cfg) {
   cfg.buttons = [1, 3, 8].includes(+cfg.buttons) ? +cfg.buttons : 3;
   cfg.settings = Object.assign({}, base.settings, cfg.settings || {});
   if (!['fast', 'normal', 'relaxed'].includes(cfg.settings.speed)) cfg.settings.speed = 'normal';
+  cfg.settings.welcomed = !!cfg.settings.welcomed;
   const bt = cfg.settings.bt;
   cfg.settings.bt = bt && /^[0-9A-F]{12}$/.test(String(bt.address)) ? { address: String(bt.address), name: String(bt.name || 'PicoDeck') } : null;
   for (const p of cfg.profiles) {
@@ -73,6 +74,7 @@ function normalize(cfg) {
       key.actions = Object.assign({}, emptyKey().actions, key.actions || {});
       for (const g of GESTURES) key.actions[g] = Object.assign(none(), key.actions[g] || {});
       key.repeat = !!key.repeat;
+      key.image = typeof key.image === 'string' && key.image.startsWith('data:image/') && key.image.length < 400000 ? key.image : '';
       p.keys[k] = key;
     }
   }

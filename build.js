@@ -3,7 +3,7 @@ const pkg = require('@electron/packager');
 const packager = pkg.packager || pkg.default || pkg;
 const { compileHelper } = require('./native/compile');
 
-compileHelper();   // bin/btpair.exe, the Bluetooth set-up helper
+compileHelper();   // bin/btpair.exe (Bluetooth set-up) and bin/micmute.exe (microphone mute)
 
 packager({
   dir: __dirname,

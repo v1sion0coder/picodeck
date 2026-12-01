@@ -13,7 +13,10 @@ function compileHelper() {
     .map((f) => '/r:' + path.join(fw, f))
     .concat(['Windows.Devices.winmd', 'Windows.Foundation.winmd'].map((f) => '/r:' + path.join(wm, f)));
   execFileSync(path.join(fw, 'csc.exe'), ['/nologo', '/optimize+', '/out:' + out, ...refs, path.join(__dirname, 'btpair.cs')], { stdio: 'inherit' });
-  return out;
+  // micmute.exe: plain COM (Core Audio), no Windows Runtime references needed
+  const mic = path.join(path.dirname(out), 'micmute.exe');
+  execFileSync(path.join(fw, 'csc.exe'), ['/nologo', '/optimize+', '/out:' + mic, path.join(__dirname, 'micmute.cs')], { stdio: 'inherit' });
+  return out + ', ' + mic;
 }
 
 module.exports = { compileHelper };

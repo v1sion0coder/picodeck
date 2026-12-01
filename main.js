@@ -2,7 +2,7 @@
 const { app, BrowserWindow, ipcMain, Tray, Menu, nativeImage, Notification, dialog } = require('electron');
 const path = require('path');
 const fs = require('fs');
-const { execFile } = require('child_process');
+const { execFile, spawn } = require('child_process');
 const config = require('./src/config');
 const actions = require('./src/actions');
 const { PicoLink } = require('./src/pico');
@@ -40,12 +40,40 @@ function init() {
   pico.on('button', onButton);
   pico.start();
   setInterval(watchForeground, 700);
+  startMicWatch();
   setTimeout(autoCheckUpdate, 4000);
   setInterval(autoCheckUpdate, 6 * 60 * 60 * 1000);
 }
 
+// ---- microphone mute state (for the Mute Microphone action and glowing keys)
+let mic = { muted: false, name: '' };
+let micWatch = null;
+function onMic(muted) {
+  if (mic.muted === muted) return;
+  mic = { ...mic, muted };
+  send('mic:state', mic);
+}
+function startMicWatch() {
+  if (micWatch || quitting) return;
+  try {
+    micWatch = spawn(actions.MIC_HELPER, ['watch'], { windowsHide: true });
+  } catch { return; }
+  let buf = '';
+  micWatch.stdout.on('data', (d) => {
+    buf += d;
+    let i;
+    while ((i = buf.indexOf('\n')) >= 0) {
+      const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+      try { const r = JSON.parse(line); if (r.ok) { mic = { muted: r.muted, name: r.name }; send('mic:state', mic); } } catch { /* ignore */ }
+    }
+  });
+  micWatch.on('error', () => {});
+  micWatch.on('exit', () => { micWatch = null; if (!quitting) setTimeout(startMicWatch, 5000); });
+}
+ipcMain.handle('mic:get', () => mic);
+
 // ---- updates
-let update = null;          // newest release info, once known
+let update = null;         // newest release info, once known
 let updating = false;
 let updateNotified = '';
 
@@ -285,7 +313,7 @@ async function onSequence(seq) {
 
 async function runAction(action) {
   try {
-    return { ok: true, result: await actions.run(action, { switchProfile }) };
+    return { ok: true, result: await actions.run(action, { switchProfile, onMic }) };
   } catch (e) {
     return { ok: false, result: e.message };
   }
@@ -319,7 +347,7 @@ ipcMain.handle('deck:save', (_e, next) => {
 });
 ipcMain.handle('deck:test', async (_e, action) => {
   try {
-    return { ok: true, result: await actions.run(action, { switchProfile }) };
+    return { ok: true, result: await actions.run(action, { switchProfile, onMic }) };
   } catch (e) {
     return { ok: false, result: e.message };
   }
@@ -380,6 +408,21 @@ ipcMain.handle('dialog:pickFile', async () => {
   });
   return r.canceled ? '' : r.filePaths[0];
 });
+ipcMain.handle('dialog:pickFolder', async () => {
+  const r = await dialog.showOpenDialog(win, { title: 'Choose a folder', properties: ['openDirectory'] });
+  return r.canceled ? '' : r.filePaths[0];
+});
+ipcMain.handle('dialog:pickImage', async () => {
+  const r = await dialog.showOpenDialog(win, {
+    title: 'Choose a picture for this key', properties: ['openFile'],
+    filters: [{ name: 'Pictures', extensions: ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'ico'] }],
+  });
+  if (r.canceled) return null;
+  const file = r.filePaths[0];
+  const ext = path.extname(file).slice(1).toLowerCase().replace('jpg', 'jpeg').replace('ico', 'x-icon');
+  if (fs.statSync(file).size > 15 * 1024 * 1024) throw new Error('That picture is too big (over 15 MB)');
+  return `data:image/${ext};base64,` + fs.readFileSync(file).toString('base64');
+});
 ipcMain.handle('profile:export', async (_e, profile) => {
   const r = await dialog.showSaveDialog(win, {
     title: 'Export profile',
@@ -420,5 +463,5 @@ ipcMain.on('win:min', () => win && win.minimize());
 ipcMain.on('win:max', () => win && (win.isMaximized() ? win.unmaximize() : win.maximize()));
 ipcMain.on('win:close', () => win && win.close());
 
-app.on('before-quit', () => { quitting = true; pico.stop(); });
+app.on('before-quit', () => { quitting = true; pico.stop(); if (micWatch) micWatch.kill(); });
 app.on('window-all-closed', () => {});

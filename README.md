@@ -8,7 +8,8 @@ Shortcut buttons for your PC, powered by a **Raspberry Pi Pico**, and a Windows 
 
 ## Features
 
-- **Wireless (new in 1.5):** use a Bluetooth serial module (JDY-30, HC-05, HC-06) on the Pico's UART0 and pair it from Settings → Wireless. USB is used whenever the cable is plugged in
+- **New in 1.6:** Mute Microphone (mutes the Windows mic for every app, key glows red while muted), Open Folder, your own pictures on keys, and a welcome screen for first-time setup
+- **Wireless (1.5):** use a Bluetooth serial module (JDY-30, HC-05, HC-06) on the Pico's UART0 and pair it from Settings → Wireless. USB is used whenever the cable is plugged in
 - **Updates in the app (1.4):** PicoDeck checks GitHub for new versions and updates itself with one click
 - **Instant buttons (1.3):** tap-only keys fire on press, holds fire while still held, repeat while held, no lost presses on fast presses, and a Quick / Normal / Relaxed button timing setting
 - **Tap codes:** tap a rhythm of short and long presses across your keys to run an action, so a few buttons can trigger any number of commands
